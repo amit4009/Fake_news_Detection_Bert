@@ -1,0 +1,17 @@
+# Base project configuration. Loaded with fakenews.config.load_config().
+# Unknown keys are rejected, so typos fail loudly.
+
+seed: 42
+
+paths:
+  raw_dir: data/raw
+  processed_dir: data/processed
+  reports_dir: reports
+
+data:
+  true_file: True.csv
+  fake_file: Fake.csv
+  text_column: title   # only titles: article bodies leak the label via the (Reuters) byline
+  dedupe: true
+  val_size: 0.15
+  test_size: 0.15
