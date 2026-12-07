@@ -82,6 +82,18 @@ class TrackingConfig(_StrictModel):
         return self.artifact_root if self.artifact_root.is_absolute() else base / self.artifact_root
 
 
+class EvalConfig(_StrictModel):
+    """How every model is scored. Shared by baselines and fine-tuned models."""
+
+    # Macro F1, not accuracy: the temporal test set is only ~11% fake.
+    primary_metric: Literal["macro_f1"] = "macro_f1"
+    threshold: float = Field(default=0.5, gt=0, lt=1)
+    bootstrap_samples: int = Field(default=1000, ge=100)
+    confidence_level: float = Field(default=0.95, gt=0.5, lt=1)
+    calibration_bins: int = Field(default=15, ge=5)
+    error_examples: int = Field(default=50, ge=0)
+
+
 class ProjectConfig(_StrictModel):
     """Top-level configuration."""
 
@@ -89,6 +101,7 @@ class ProjectConfig(_StrictModel):
     paths: PathsConfig = PathsConfig()
     data: DataConfig = DataConfig()
     tracking: TrackingConfig = TrackingConfig()
+    eval: EvalConfig = EvalConfig()
 
 
 def load_config(path: str | Path) -> ProjectConfig:
