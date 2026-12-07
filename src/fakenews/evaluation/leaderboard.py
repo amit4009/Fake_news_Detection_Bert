@@ -61,8 +61,10 @@ def render_leaderboard(runs: pd.DataFrame, data_version: str) -> str:
 
     latest = runs.drop_duplicates(["tags.model", "tags.strategy"], keep="first")
     for strategy in sorted(latest["tags.strategy"].unique()):
+        # Ties (e.g. majority and regex both 0.350) are broken by model name, so the table
+        # doesn't reorder depending on which run happens to be newest.
         part = latest[latest["tags.strategy"] == strategy].sort_values(
-            "metrics.test_neutral.macro_f1", ascending=False
+            ["metrics.test_neutral.macro_f1", "tags.model"], ascending=[False, True]
         )
         rows = []
         for _, run in part.iterrows():
