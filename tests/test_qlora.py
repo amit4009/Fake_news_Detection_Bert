@@ -1,7 +1,5 @@
-"""QLoRAClassifier on a tiny randomly initialized Qwen2 model, on CPU, without 4-bit.
-
-Runs locally where the training stack is installed; skipped in CI (no torch). Uses the cached
-Qwen2.5 tokenizer and skips if it isn't available offline.
+"""QLoRAClassifier on a tiny randomly initialized Qwen2 model (``tiny_model_dir`` fixture in
+tests/conftest.py), on CPU, without 4-bit. Skipped in CI, where torch isn't installed.
 """
 
 from pathlib import Path
@@ -16,32 +14,6 @@ import numpy as np  # noqa: E402
 from fakenews.config import LoraSettings, QLoRAConfig  # noqa: E402
 from fakenews.evaluation.protocol import Classifier  # noqa: E402
 from fakenews.training.qlora import QLoRAClassifier  # noqa: E402
-
-
-@pytest.fixture(scope="module")
-def tiny_model_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
-    try:
-        tokenizer = transformers.AutoTokenizer.from_pretrained(
-            "Qwen/Qwen2.5-1.5B", local_files_only=True
-        )
-    except OSError:
-        pytest.skip("Qwen2.5 tokenizer not cached locally")
-    config = transformers.Qwen2Config(
-        vocab_size=len(tokenizer),
-        hidden_size=32,
-        intermediate_size=64,
-        num_hidden_layers=2,
-        num_attention_heads=4,
-        num_key_value_heads=2,
-        num_labels=2,
-        pad_token_id=tokenizer.pad_token_id,
-    )
-    torch.manual_seed(0)
-    model = transformers.Qwen2ForSequenceClassification(config)
-    path = tmp_path_factory.mktemp("tiny-qwen2")
-    model.save_pretrained(path)
-    tokenizer.save_pretrained(path)
-    return path
 
 
 def tiny_config(path: Path, **overrides: object) -> QLoRAConfig:

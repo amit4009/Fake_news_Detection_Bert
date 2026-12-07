@@ -77,6 +77,9 @@ mlflow = { cmd = "mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db --hos
 data = { cmd = "python -m fakenews.data.build --config configs/base.yaml", help = "Build, validate and log all datasets" }
 baselines = { cmd = "python -m fakenews.baselines.run --config configs/base.yaml", help = "Train and evaluate all baselines; regenerate reports/leaderboard.md" }
 train = { cmd = "python -m fakenews.training.train", help = "QLoRA fine-tune + evaluate + register (add --pilot for a quick check)" }
+release = { cmd = "python -m fakenews.inference.release", help = "Package (calibrate), promote or try a registered model: release package|promote|predict" }
+merge = { cmd = "python scripts/merge_adapter.py", help = "Merge a release's LoRA adapter into 16-bit weights for CPU serving" }
+benchmark = { cmd = "python scripts/benchmark.py", help = "Latency/throughput/memory benchmark; writes reports/benchmark.md" }
 backfill-phase0 = { cmd = "python scripts/backfill_phase0.py", help = "Log the Phase 0 results to MLflow" }
 
 # ---------------------------------------------------------------- ruff

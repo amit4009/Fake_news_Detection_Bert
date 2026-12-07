@@ -87,6 +87,7 @@ def main() -> None:
         experiment="qlora",
         model_family="qlora",
         extra_tags={
+            "phase": "4",
             "base_model": cfg.base_model,
             "style_augment_prob": str(cfg.style_augment_prob),
             "select_on": cfg.select_on,

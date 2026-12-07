@@ -1,0 +1,259 @@
+{
+  "hardware": {
+    "GPU": "NVIDIA GeForce RTX 5070 Laptop GPU",
+    "CPU": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+    "cores": "20 physical / 20 logical",
+    "RAM": "31 GB",
+    "torch threads": "20 (2 for -2t configs)"
+  },
+  "results": [
+    {
+      "config": "v4-adapter-nf4-gpu",
+      "device": "cuda",
+      "format": "adapter",
+      "base_model": "Qwen/Qwen2.5-1.5B",
+      "model_version": "4",
+      "load_s": 4.839367099979427,
+      "latency": {
+        "1": {
+          "p50_ms": 64.91829999140464,
+          "p95_ms": 127.56361500069029,
+          "titles_per_s": 13.342219963256351
+        },
+        "8": {
+          "p50_ms": 83.00120000785682,
+          "p95_ms": 123.56583500659326,
+          "titles_per_s": 90.14002576802203
+        },
+        "32": {
+          "p50_ms": 138.38070000929292,
+          "p95_ms": 187.2843650067807,
+          "titles_per_s": 226.4566469946513
+        }
+      },
+      "peak_gpu_gb": 1.3899531364440918,
+      "peak_ram_gb": 2.1058731079101562,
+      "test_neutral_sample_macro_f1": 0.9779356603856846,
+      "torch_threads": 20,
+      "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "agreement": 1.0
+    },
+    {
+      "config": "v3-adapter-nf4-gpu",
+      "device": "cuda",
+      "format": "adapter",
+      "base_model": "Qwen/Qwen2.5-0.5B",
+      "model_version": "3",
+      "load_s": 2.750494699983392,
+      "latency": {
+        "1": {
+          "p50_ms": 54.46445001871325,
+          "p95_ms": 105.97389500326243,
+          "titles_per_s": 15.923296207792541
+        },
+        "8": {
+          "p50_ms": 100.45784998510499,
+          "p95_ms": 120.75332000094932,
+          "titles_per_s": 81.78514619589335
+        },
+        "32": {
+          "p50_ms": 76.65355000062846,
+          "p95_ms": 109.25795001821824,
+          "titles_per_s": 405.6502516508054
+        }
+      },
+      "peak_gpu_gb": 0.5879817008972168,
+      "peak_ram_gb": 2.064434051513672,
+      "test_neutral_sample_macro_f1": 0.9729239433568895,
+      "torch_threads": 20,
+      "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "agreement": 0.979
+    },
+    {
+      "config": "v4-merged-bf16-gpu",
+      "device": "cuda",
+      "format": "merged",
+      "base_model": "Qwen/Qwen2.5-1.5B",
+      "model_version": "4",
+      "load_s": 2.933665100019425,
+      "latency": {
+        "1": {
+          "p50_ms": 28.793849996873178,
+          "p95_ms": 56.83620002382668,
+          "titles_per_s": 28.195034129656555
+        },
+        "8": {
+          "p50_ms": 30.234950012527406,
+          "p95_ms": 42.78982499963604,
+          "titles_per_s": 237.5106273519712
+        },
+        "32": {
+          "p50_ms": 99.00364998611622,
+          "p95_ms": 126.6501949969097,
+          "titles_per_s": 328.2902928831079
+        }
+      },
+      "peak_gpu_gb": 3.1180710792541504,
+      "peak_ram_gb": 3.8937644958496094,
+      "test_neutral_sample_macro_f1": 0.9779356603856846,
+      "torch_threads": 20,
+      "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "agreement": 1.0
+    },
+    {
+      "config": "v3-merged-bf16-gpu",
+      "device": "cuda",
+      "format": "merged",
+      "base_model": "Qwen/Qwen2.5-0.5B",
+      "model_version": "3",
+      "load_s": 1.4038170000130776,
+      "latency": {
+        "1": {
+          "p50_ms": 23.425900013535284,
+          "p95_ms": 49.966999997559455,
+          "titles_per_s": 36.42941928609883
+        },
+        "8": {
+          "p50_ms": 39.076450004358776,
+          "p95_ms": 42.48383499798365,
+          "titles_per_s": 236.98313362672482
+        },
+        "32": {
+          "p50_ms": 36.69179999269545,
+          "p95_ms": 44.91658500628546,
+          "titles_per_s": 858.5200919912022
+        }
+      },
+      "peak_gpu_gb": 1.0354948043823242,
+      "peak_ram_gb": 1.958404541015625,
+      "test_neutral_sample_macro_f1": 0.9729239433568895,
+      "torch_threads": 20,
+      "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "agreement": 0.979
+    },
+    {
+      "config": "v4-merged-fp32-cpu",
+      "device": "cpu",
+      "format": "merged",
+      "base_model": "Qwen/Qwen2.5-1.5B",
+      "model_version": "4",
+      "load_s": 3.312050199980149,
+      "latency": {
+        "1": {
+          "p50_ms": 116.47165000613313,
+          "p95_ms": 139.1878549969988,
+          "titles_per_s": 8.31130007663792
+        },
+        "8": {
+          "p50_ms": 700.1056499866536,
+          "p95_ms": 1192.487525010074,
+          "titles_per_s": 10.73921231305754
+        },
+        "32": {
+          "p50_ms": 3137.2426499874564,
+          "p95_ms": 3527.7748750013416,
+          "titles_per_s": 10.456814263908003
+        }
+      },
+      "peak_gpu_gb": null,
+      "peak_ram_gb": 7.4334716796875,
+      "test_neutral_sample_macro_f1": 0.9769302138970386,
+      "torch_threads": 20,
+      "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "agreement": 0.997
+    },
+    {
+      "config": "v3-merged-fp32-cpu",
+      "device": "cpu",
+      "format": "merged",
+      "base_model": "Qwen/Qwen2.5-0.5B",
+      "model_version": "3",
+      "load_s": 1.2179912999854423,
+      "latency": {
+        "1": {
+          "p50_ms": 41.638099995907396,
+          "p95_ms": 51.48645501030842,
+          "titles_per_s": 23.29473240945492
+        },
+        "8": {
+          "p50_ms": 196.00949999585282,
+          "p95_ms": 293.3297900061006,
+          "titles_per_s": 38.61195336806666
+        },
+        "32": {
+          "p50_ms": 1043.727950018365,
+          "p95_ms": 1147.5252749951323,
+          "titles_per_s": 30.15369905780088
+        }
+      },
+      "peak_gpu_gb": null,
+      "peak_ram_gb": 3.1264686584472656,
+      "test_neutral_sample_macro_f1": 0.9729239433568895,
+      "torch_threads": 20,
+      "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "agreement": 0.979
+    },
+    {
+      "config": "v4-merged-fp32-cpu-2t",
+      "device": "cpu",
+      "format": "merged",
+      "base_model": "Qwen/Qwen2.5-1.5B",
+      "model_version": "4",
+      "load_s": 2.7004200000083074,
+      "latency": {
+        "1": {
+          "p50_ms": 308.53329999081325,
+          "p95_ms": 367.47268499893835,
+          "titles_per_s": 3.2197044366114294
+        },
+        "8": {
+          "p50_ms": 2522.8140000108397,
+          "p95_ms": 3791.6905899881376,
+          "titles_per_s": 3.094016895514717
+        },
+        "32": {
+          "p50_ms": 9522.399900015444,
+          "p95_ms": 10461.880600007134,
+          "titles_per_s": 3.3642432114631315
+        }
+      },
+      "peak_gpu_gb": null,
+      "peak_ram_gb": 7.237220764160156,
+      "test_neutral_sample_macro_f1": 0.9769302138970386,
+      "torch_threads": 2,
+      "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "agreement": 0.997
+    },
+    {
+      "config": "v3-merged-fp32-cpu-2t",
+      "device": "cpu",
+      "format": "merged",
+      "base_model": "Qwen/Qwen2.5-0.5B",
+      "model_version": "3",
+      "load_s": 1.1760761000041384,
+      "latency": {
+        "1": {
+          "p50_ms": 90.40375000040513,
+          "p95_ms": 110.9964549963479,
+          "titles_per_s": 10.931910377328391
+        },
+        "8": {
+          "p50_ms": 675.083000009181,
+          "p95_ms": 1113.3880600042173,
+          "titles_per_s": 11.250580679352781
+        },
+        "32": {
+          "p50_ms": 2631.676199991489,
+          "p95_ms": 2907.9202500070096,
+          "titles_per_s": 12.072962723846695
+        }
+      },
+      "peak_gpu_gb": null,
+      "peak_ram_gb": 3.068878173828125,
+      "test_neutral_sample_macro_f1": 0.9729239433568895,
+      "torch_threads": 2,
+      "gpu": "NVIDIA GeForce RTX 5070 Laptop GPU",
+      "agreement": 0.979
+    }
+  ]
+}
