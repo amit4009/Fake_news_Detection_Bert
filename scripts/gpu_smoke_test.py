@@ -29,6 +29,7 @@ from peft import LoraConfig, TaskType, get_peft_model, prepare_model_for_kbit_tr
 from transformers import AutoModelForSequenceClassification, AutoTokenizer, BitsAndBytesConfig
 
 ROOT = Path(__file__).resolve().parents[1]
+RAW_DIR = ROOT / "data" / "raw"
 
 
 def load_titles(n: int, seed: int) -> tuple[list[str], list[int]]:
@@ -36,7 +37,7 @@ def load_titles(n: int, seed: int) -> tuple[list[str], list[int]]:
     csv.field_size_limit(10**9)
     rows: list[tuple[str, int]] = []
     for name, label in (("True.csv", 0), ("Fake.csv", 1)):
-        with open(ROOT / name, encoding="utf-8") as f:
+        with open(RAW_DIR / name, encoding="utf-8") as f:
             titles = [r["title"] for r in csv.DictReader(f) if r["title"].strip()]
         rng = random.Random(seed)
         rows += [(t, label) for t in rng.sample(titles, n // 2)]

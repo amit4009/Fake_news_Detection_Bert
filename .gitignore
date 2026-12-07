@@ -14,5 +14,14 @@ outputs/
 mlruns/
 .hf_cache/
 
+# Data (downloaded or generated, never committed)
+/data/
+
+# Legacy binary artifacts
+*.pickle
+
 # Secrets
 .env
+
+# Private interview notes (not part of the project)
+/interview_prep/
