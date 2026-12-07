@@ -11,10 +11,17 @@ paths:
 data:
   true_file: True.csv
   fake_file: Fake.csv
+  expected_sha256:     # the build stops if the files on disk differ
+    True.csv: ba0844414a65dc6ae7402b8eee5306da24b6b56488d6767135af466c7dcb2775
+    Fake.csv: bebf8bcfe95678bf2c732bf413a2ce5f621af0102c82bf08083b2e5d3c693d0c
   text_column: title   # only titles: article bodies leak the label via the (Reuters) byline
   dedupe: true
   val_size: 0.15
   test_size: 0.15
+  split_strategies: [random, temporal]
+  temporal_overlap_only: true   # true and fake articles cover different dates; use the shared window
+  ood_sources: [politifact, gossipcop]   # FakeNewsNet, out-of-domain test only
+  ood_subdir: fakenewsnet
 
 tracking:
   db_path: mlruns/mlflow.db          # MLflow runs (SQLite); browse with: uv run poe mlflow

@@ -12,7 +12,7 @@ import importlib.metadata
 import os
 import platform
 import subprocess
-from collections.abc import Iterator, Mapping
+from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -100,7 +100,7 @@ def start_run(
     tags: Mapping[str, str] | None = None,
     system_metrics: bool = False,
     root: Path | None = None,
-) -> Iterator[mlflow.ActiveRun]:
+) -> Generator[mlflow.ActiveRun, None, None]:
     """Start an MLflow run that always logs config, extra params, git and environment info.
 
     Args:
