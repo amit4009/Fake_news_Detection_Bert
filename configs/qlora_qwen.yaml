@@ -1,0 +1,27 @@
+# QLoRA fine-tuning of Qwen2.5-1.5B as a fake-news classifier.
+# Run:       uv run poe train
+# Override:  uv run poe train --set qlora.split_strategy=temporal
+# Ablation:  uv run poe train --set qlora.style_augment_prob=0 qlora.select_on=raw
+extends: base.yaml
+
+qlora:
+  base_model: Qwen/Qwen2.5-1.5B
+  quantize_4bit: true          # NF4 + double quantization; base weights frozen
+  split_strategy: random
+  max_length: 64               # Qwen tokens; covers >99.9% of titles
+  batch_size: 16
+  eval_batch_size: 64
+  grad_accum_steps: 1
+  epochs: 2
+  learning_rate: 2.0e-4
+  warmup_ratio: 0.03
+  eval_every_steps: 400        # validation macro F1 for early stopping and best-checkpoint
+  early_stopping_patience: 3
+  style_augment_prob: 0.5      # half the titles style-neutralized each epoch (shortcut removal)
+  select_on: style_neutral     # pick checkpoints on style-neutral validation titles
+  gradient_checkpointing: true
+  lora:
+    r: 16
+    alpha: 32
+    dropout: 0.05
+    target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]

@@ -11,13 +11,10 @@ import argparse
 
 from fakenews.baselines.models import BASELINES
 from fakenews.config import load_config
-from fakenews.evaluation.datasets import load_eval_data, load_manifest
+from fakenews.evaluation.datasets import load_eval_data
 from fakenews.evaluation.harness import train_evaluate_log
-from fakenews.evaluation.leaderboard import fetch_runs, render_leaderboard
-from fakenews.tracking import configure
+from fakenews.evaluation.leaderboard import write_leaderboard
 from fakenews.utils import find_project_root
-
-LEADERBOARD_EXPERIMENTS = ("baselines", "qlora")
 
 
 def main() -> None:
@@ -42,11 +39,7 @@ def main() -> None:
                 f"neutral F1 {neutral['macro_f1']:.3f}"
             )
 
-    configure(config.tracking, root)
-    data_version = load_manifest(paths.processed_dir)["data_version"]
-    board = render_leaderboard(fetch_runs(LEADERBOARD_EXPERIMENTS, data_version), data_version)
-    path = paths.reports_dir / "leaderboard.md"
-    path.write_text(board, encoding="utf-8", newline=chr(10))
+    path = write_leaderboard(config, root)
     print(f"leaderboard: {path}")
 
 

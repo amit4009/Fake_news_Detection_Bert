@@ -1,0 +1,6 @@
+# Same recipe on Qwen2.5-0.5B: the fast option for CPU serving, and a model-size comparison.
+# Run: uv run poe train --config configs/qlora_qwen_small.yaml
+extends: qlora_qwen.yaml
+
+qlora:
+  base_model: Qwen/Qwen2.5-0.5B

@@ -9,6 +9,10 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  # Never let `uv run` re-sync the environment (it would add the torch/CUDA "train" group).
+  UV_NO_SYNC: "1"
+
 jobs:
   quality:
     name: Lint, type-check, test

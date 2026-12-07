@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 from collections.abc import Sequence
+from pathlib import Path
 
 import mlflow
 import pandas as pd
 
+from fakenews.config import ProjectConfig
 from fakenews.data.card import md_table
+from fakenews.evaluation.datasets import load_manifest
+from fakenews.tracking import configure
+
+LEADERBOARD_EXPERIMENTS = ("baselines", "qlora")
 
 COLUMNS = {
     "test.macro_f1": "Test macro F1",
@@ -74,3 +80,14 @@ def render_leaderboard(runs: pd.DataFrame, data_version: str) -> str:
             md_table(["Model", *COLUMNS.values()], rows),
         ]
     return "\n\n".join(lines) + "\n"
+
+
+def write_leaderboard(config: ProjectConfig, root: Path) -> Path:
+    """Regenerate reports/leaderboard.md from every leaderboard run on the current data."""
+    paths = config.paths.resolve(root)
+    configure(config.tracking, root)
+    data_version = load_manifest(paths.processed_dir)["data_version"]
+    board = render_leaderboard(fetch_runs(LEADERBOARD_EXPERIMENTS, data_version), data_version)
+    path = paths.reports_dir / "leaderboard.md"
+    path.write_text(board, encoding="utf-8", newline=chr(10))
+    return path

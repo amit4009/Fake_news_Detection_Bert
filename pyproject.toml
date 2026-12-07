@@ -59,6 +59,11 @@ packages = ["src/fakenews"]
 
 # ---------------------------------------------------------------- tasks
 # Run with: uv run poe <task>   (e.g. uv run poe check)
+[tool.poe]
+# Run tasks in the current environment. The default "uv" executor wraps each task in its own
+# `uv run`, which re-syncs default groups and would install torch/CUDA in CI.
+executor = { type = "simple" }
+
 [tool.poe.tasks]
 lint = { cmd = "ruff check .", help = "Lint with ruff" }
 format = { cmd = "ruff format .", help = "Format code with ruff" }
@@ -71,6 +76,7 @@ notebook = { cmd = "jupyter lab notebooks/01_eda_and_baselines.ipynb", help = "O
 mlflow = { cmd = "mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db --host 127.0.0.1 --port 5000", help = "MLflow UI at http://127.0.0.1:5000" }
 data = { cmd = "python -m fakenews.data.build --config configs/base.yaml", help = "Build, validate and log all datasets" }
 baselines = { cmd = "python -m fakenews.baselines.run --config configs/base.yaml", help = "Train and evaluate all baselines; regenerate reports/leaderboard.md" }
+train = { cmd = "python -m fakenews.training.train", help = "QLoRA fine-tune + evaluate + register (add --pilot for a quick check)" }
 backfill-phase0 = { cmd = "python scripts/backfill_phase0.py", help = "Log the Phase 0 results to MLflow" }
 
 # ---------------------------------------------------------------- ruff
@@ -101,7 +107,7 @@ strict = true
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["torch", "torch.*", "sklearn", "sklearn.*"]
+module = ["torch", "torch.*", "sklearn", "sklearn.*", "transformers", "transformers.*", "peft", "peft.*", "bitsandbytes", "bitsandbytes.*"]
 ignore_missing_imports = true
 
 # ---------------------------------------------------------------- pytest
@@ -112,3 +118,8 @@ filterwarnings = [
     # Raised inside MLflow's SQLAlchemy store, not our code
     "ignore:The ``noload`` loader strategy is deprecated:DeprecationWarning",
 ]
+
+[[tool.mypy.overrides]]
+# transformers/peft expose some untyped functions (BitsAndBytesConfig, prepare_model_for_kbit_training)
+module = ["fakenews.training.qlora"]
+disallow_untyped_calls = false
