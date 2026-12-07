@@ -53,12 +53,34 @@ class DataConfig(_StrictModel):
         return self
 
 
+class TrackingConfig(_StrictModel):
+    """Where MLflow stores runs (SQLite) and artifacts (files).
+
+    Relative paths are resolved against the project root.
+    """
+
+    db_path: Path = Path("mlruns/mlflow.db")
+    artifact_root: Path = Path("mlruns/artifacts")
+    registered_model: str = "fakenews-classifier"
+
+    def tracking_uri(self, root: Path | None = None) -> str:
+        """SQLAlchemy URI for the SQLite backend, always absolute so the cwd doesn't matter."""
+        base = root or find_project_root()
+        db = self.db_path if self.db_path.is_absolute() else base / self.db_path
+        return f"sqlite:///{db.as_posix()}"
+
+    def artifact_dir(self, root: Path | None = None) -> Path:
+        base = root or find_project_root()
+        return self.artifact_root if self.artifact_root.is_absolute() else base / self.artifact_root
+
+
 class ProjectConfig(_StrictModel):
     """Top-level configuration."""
 
     seed: int = 42
     paths: PathsConfig = PathsConfig()
     data: DataConfig = DataConfig()
+    tracking: TrackingConfig = TrackingConfig()
 
 
 def load_config(path: str | Path) -> ProjectConfig:

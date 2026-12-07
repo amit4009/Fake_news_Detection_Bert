@@ -15,3 +15,8 @@ data:
   dedupe: true
   val_size: 0.15
   test_size: 0.15
+
+tracking:
+  db_path: mlruns/mlflow.db          # MLflow runs (SQLite); browse with: uv run poe mlflow
+  artifact_root: mlruns/artifacts    # plots, reports, adapters
+  registered_model: fakenews-classifier
