@@ -35,6 +35,7 @@ from fakenews.tracking import git_info, start_run
 from fakenews.utils import find_project_root, seed_everything
 
 KEEP_COLUMNS = ["title", "label", "key", "date"]
+LF = chr(10)
 
 
 def describe(df: pd.DataFrame) -> dict[str, Any]:
@@ -123,11 +124,14 @@ def build(
         "ood": ood_report,
         "files": files,
     }
+    # newline=LF so files are identical on Windows and Linux
     (paths.processed_dir / "manifest.json").write_text(
-        json.dumps(manifest, indent=2), encoding="utf-8"
+        json.dumps(manifest, indent=2), encoding="utf-8", newline=LF
     )
     paths.reports_dir.mkdir(parents=True, exist_ok=True)
-    (paths.reports_dir / "data_card.md").write_text(render_card(manifest, probes), encoding="utf-8")
+    (paths.reports_dir / "data_card.md").write_text(
+        render_card(manifest, probes), encoding="utf-8", newline=LF
+    )
     return manifest, probes
 
 
