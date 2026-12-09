@@ -174,7 +174,8 @@ Settings come from environment variables (`src/fakenews/api/settings.py`). To se
 
 ```bash
 FAKENEWS_MODEL_SOURCE=outputs/merged/v4 FAKENEWS_DEVICE=cpu FAKENEWS_TORCH_THREADS=2 uv run poe serve
-curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json"      -d '{"text": "Senate passes bipartisan infrastructure bill after weeks of talks"}'
+curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
+     -d '{"text": "Senate passes bipartisan infrastructure bill after weeks of talks"}'
 ```
 
 The default source is `models:/fakenews-classifier@champion` (the 4-bit adapter, which needs a GPU). On 2 CPU threads a single headline takes about 280 ms end to end. Invalid input (empty after cleaning, over 1,000 characters, too many titles) returns 422 with a readable `detail`. The score measures resemblance to ISOT-style fake headlines; it is not a fact check.
