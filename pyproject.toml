@@ -13,6 +13,8 @@ dependencies = [
     "mlflow>=2.16",
     "pyarrow>=16",
     "matplotlib>=3.8",
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
 ]
 
 [dependency-groups]
@@ -37,6 +39,7 @@ dev = [
     "pre-commit>=3.8",
     "poethepoet>=0.29",
     "jupyter>=1.0",
+    "httpx>=0.27",
 ]
 
 [tool.uv]
@@ -80,7 +83,8 @@ train = { cmd = "python -m fakenews.training.train", help = "QLoRA fine-tune + e
 release = { cmd = "python -m fakenews.inference.release", help = "Package (calibrate), promote or try a registered model: release package|promote|predict" }
 merge = { cmd = "python scripts/merge_adapter.py", help = "Merge a release's LoRA adapter into 16-bit weights for CPU serving" }
 benchmark = { cmd = "python scripts/benchmark.py", help = "Latency/throughput/memory benchmark; writes reports/benchmark.md" }
-backfill-phase0 = { cmd = "python scripts/backfill_phase0.py", help = "Log the Phase 0 results to MLflow" }
+serve = { cmd = "uvicorn fakenews.api.app:create_app --factory --host 127.0.0.1 --port 8000", help = "FastAPI service at http://127.0.0.1:8000/docs (model from FAKENEWS_MODEL_SOURCE)" }
+backfill-phase0 ={ cmd = "python scripts/backfill_phase0.py", help = "Log the Phase 0 results to MLflow" }
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]
