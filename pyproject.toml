@@ -107,6 +107,7 @@ serve = { cmd = "uvicorn fakenews.api.app:create_app --factory --host 127.0.0.1 
 docker-build = { cmd = "docker build -t fakenews-api:dev .", help = "Build the CPU serving image (bakes outputs/merged/v4)" }
 docker-run = { cmd = "docker run --rm --name fakenews-api -p 8000:8000 fakenews-api:dev", help = "Serving image on http://127.0.0.1:8000" }
 smoke-api = { cmd = "python scripts/smoke_api.py", help = "End-to-end checks against a running API (--url for another host)" }
+aws-demo = { cmd = "python scripts/aws_demo.py", help = "On-demand AWS demo: aws-demo push|up|status|down (see infra/README.md)" }
 backfill-phase0 = { cmd = "python scripts/backfill_phase0.py", help = "Log the Phase 0 results to MLflow" }
 
 # ---------------------------------------------------------------- ruff

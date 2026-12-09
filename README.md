@@ -115,6 +115,7 @@ Python, Pandas, NumPy, PyTorch, Hugging Face Transformers, BERT, Scikit-learn, M
 Fake_news_Detection_Bert/
 ├── .github/workflows/ci.yml   # lint, type-check, test, and build the serving image's dependencies
 ├── Dockerfile                 # CPU serving image (merged v4 + FastAPI)
+├── infra/                     # Terraform: bootstrap (ECR, state, budget) + on-demand demo (ECS Fargate, ALB)
 ├── configs/base.yaml          # project config, validated by src/fakenews/config.py
 ├── data/                      # not in git: raw/ (True.csv, Fake.csv), processed/
 ├── docs/
@@ -194,6 +195,16 @@ uv run poe smoke-api           # end-to-end checks + latency against a running s
 ```
 
 Measured with the limits of the target host (`--cpus 2 --memory 16g`): model load 6.1 s, `/predict` p50 278 ms / p95 389 ms over 20 calls, 7.3 GB RAM, clean shutdown on SIGTERM in about 1 s. The image holds 2.9 GB of weights and a 1.2 GB Python environment. CI builds the dependency stage on every push and checks that it contains CPU torch and no training packages.
+
+### AWS demo (on demand)
+
+The image runs on ECS Fargate behind an Application Load Balancer, defined in Terraform under [`infra/`](infra/README.md). The stack is created only for demos: about $0.17/hour while it is up, about $0.40/month otherwise. A $5/month budget alarm and a 3-hour self-destruct timer cap the cost. Rationale and numbers: [decision 002](docs/decisions/002-aws-on-demand-deployment.md).
+
+```bash
+uv run poe aws-demo push    # build, tag v4-<git sha>, push to ECR
+uv run poe aws-demo up      # terraform apply, wait for healthy, smoke test
+uv run poe aws-demo down    # terraform destroy
+```
 
 The original notebook is at `notebooks/archive/00_original_frozen_bert.ipynb`.
 
