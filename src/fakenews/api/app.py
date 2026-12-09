@@ -52,15 +52,16 @@ def default_loader(settings: ServingSettings) -> Predictor:
     """Load the real model (needs torch). Registry URIs read the project's MLflow store."""
     import torch
 
-    from fakenews.config import TrackingConfig
     from fakenews.inference.loading import load_predictor
-    from fakenews.tracking import configure
-    from fakenews.utils import find_project_root
 
     if settings.torch_threads is not None:
         torch.set_num_threads(settings.torch_threads)
     cache_dir = None
     if settings.model_source.startswith("models:/"):
+        from fakenews.config import TrackingConfig
+        from fakenews.tracking import configure  # imports MLflow
+        from fakenews.utils import find_project_root
+
         root = find_project_root()
         configure(TrackingConfig(), root)
         cache_dir = root / "outputs" / "cache"

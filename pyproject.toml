@@ -4,20 +4,25 @@ version = "0.1.0"
 description = "Fake news headline classification with QLoRA fine-tuning and FastAPI serving"
 readme = "README.md"
 requires-python = ">=3.12,<3.13"
+# Core: what the serving image needs besides torch/transformers (see the "serve" group).
 dependencies = [
     "numpy>=1.26",
     "pandas>=2.2",
-    "scikit-learn>=1.5",
     "pyyaml>=6.0",
     "pydantic>=2.7",
-    "mlflow>=2.16",
-    "pyarrow>=16",
-    "matplotlib>=3.8",
     "fastapi>=0.115",
     "uvicorn>=0.32",
 ]
 
 [dependency-groups]
+# Experiment tracking, evaluation and data pipeline. Installed by default and in CI; not in the
+# serving image.
+ml = [
+    "scikit-learn>=1.5",
+    "mlflow>=2.16",
+    "pyarrow>=16",
+    "matplotlib>=3.8",
+]
 # GPU training stack. Installed by default locally; CI skips it with --no-group train.
 train = [
     "torch>=2.7",          # 2.7+ with CUDA 12.8+ is required for RTX 50-series (Blackwell, sm_120)
@@ -28,6 +33,12 @@ train = [
     "datasets>=3.0",
     "psutil>=7.2.2",
     "nvidia-ml-py>=13.615.71",
+]
+# CPU-only inference stack for the Docker image (Phase 7): CPU torch wheels are ~4x smaller
+# than CUDA ones. Conflicts with "train", which pins the CUDA build of torch.
+serve = [
+    "torch==2.11.0",       # same torch as training/evaluation, so served scores match evaluated ones
+    "transformers>=4.46",
 ]
 dev = [
     "pytest>=8.0",
@@ -43,14 +54,23 @@ dev = [
 ]
 
 [tool.uv]
-default-groups = ["dev", "train"]
+default-groups = ["dev", "ml", "train"]
+conflicts = [[{ group = "train" }, { group = "serve" }]]
 
 [tool.uv.sources]
-torch = { index = "pytorch-cu128" }
+torch = [
+    { index = "pytorch-cu128", group = "train" },
+    { index = "pytorch-cpu", group = "serve" },
+]
 
 [[tool.uv.index]]
 name = "pytorch-cu128"
 url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
 [build-system]
@@ -84,7 +104,10 @@ release = { cmd = "python -m fakenews.inference.release", help = "Package (calib
 merge = { cmd = "python scripts/merge_adapter.py", help = "Merge a release's LoRA adapter into 16-bit weights for CPU serving" }
 benchmark = { cmd = "python scripts/benchmark.py", help = "Latency/throughput/memory benchmark; writes reports/benchmark.md" }
 serve = { cmd = "uvicorn fakenews.api.app:create_app --factory --host 127.0.0.1 --port 8000", help = "FastAPI service at http://127.0.0.1:8000/docs (model from FAKENEWS_MODEL_SOURCE)" }
-backfill-phase0 ={ cmd = "python scripts/backfill_phase0.py", help = "Log the Phase 0 results to MLflow" }
+docker-build = { cmd = "docker build -t fakenews-api:dev .", help = "Build the CPU serving image (bakes outputs/merged/v4)" }
+docker-run = { cmd = "docker run --rm --name fakenews-api -p 8000:8000 fakenews-api:dev", help = "Serving image on http://127.0.0.1:8000" }
+smoke-api = { cmd = "python scripts/smoke_api.py", help = "End-to-end checks against a running API (--url for another host)" }
+backfill-phase0 = { cmd = "python scripts/backfill_phase0.py", help = "Log the Phase 0 results to MLflow" }
 
 # ---------------------------------------------------------------- ruff
 [tool.ruff]

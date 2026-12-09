@@ -46,3 +46,25 @@ jobs:
 
       - name: Test
         run: uv run --no-sync poe test
+
+  image:
+    name: Serving image (without model)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      # Only the "build" stage: it installs the locked serving dependencies (CPU torch) and the
+      # package. The runtime stage needs the 3 GB model, which isn't in git.
+      - name: Build dependency stage
+        run: docker build --target build -t fakenews-build .
+
+      - name: Check the serving environment
+        run: |
+          docker run --rm fakenews-build /opt/venv/bin/python -c "
+          import importlib.util, torch, fakenews.api.app, fakenews.inference.loading
+          assert torch.version.cuda is None, 'serving image must use CPU torch'
+          missing = [m for m in ('peft', 'bitsandbytes', 'mlflow', 'sklearn') if importlib.util.find_spec(m)]
+          assert not missing, f'training-only packages in the image: {missing}'
+          print('torch', torch.__version__, 'OK')
+          "

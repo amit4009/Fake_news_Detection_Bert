@@ -1,0 +1,9 @@
+# Allow-list: send only what the image needs to the Docker daemon.
+# (Without this the build context would include .venv, mlruns and ~10 GB of outputs.)
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!src/
+!outputs/merged/
+src/**/__pycache__

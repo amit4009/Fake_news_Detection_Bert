@@ -113,7 +113,8 @@ Python, Pandas, NumPy, PyTorch, Hugging Face Transformers, BERT, Scikit-learn, M
 
 ```text
 Fake_news_Detection_Bert/
-├── .github/workflows/ci.yml   # lint, type-check and test on every push and PR
+├── .github/workflows/ci.yml   # lint, type-check, test, and build the serving image's dependencies
+├── Dockerfile                 # CPU serving image (merged v4 + FastAPI)
 ├── configs/base.yaml          # project config, validated by src/fakenews/config.py
 ├── data/                      # not in git: raw/ (True.csv, Fake.csv), processed/
 ├── docs/
@@ -158,6 +159,8 @@ Common tasks (defined in `pyproject.toml`, run with [poethepoet](https://poethep
 | `uv run poe smoke` | QLoRA GPU smoke test |
 | `uv run poe notebook` | Open the Phase 0 notebook |
 | `uv run poe serve` | FastAPI service at http://127.0.0.1:8000/docs |
+| `uv run poe docker-build` / `docker-run` | Build and run the CPU serving image |
+| `uv run poe smoke-api` | End-to-end checks against a running API |
 
 ### Serving API
 
@@ -179,6 +182,18 @@ curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
 ```
 
 The default source is `models:/fakenews-classifier@champion` (the 4-bit adapter, which needs a GPU). On 2 CPU threads a single headline takes about 280 ms end to end. Invalid input (empty after cleaning, over 1,000 characters, too many titles) returns 422 with a readable `detail`. The score measures resemblance to ISOT-style fake headlines; it is not a fact check.
+
+### Docker
+
+The `Dockerfile` builds a CPU serving image with the merged v4 model baked in (`outputs/merged/v4`, produced by `uv run poe merge`). It installs only the locked `serve` dependency group (CPU torch 2.11, transformers, FastAPI), not CUDA, peft, bitsandbytes, MLflow or scikit-learn. It runs as a non-root user and has a health check on `/health`.
+
+```bash
+uv run poe docker-build        # docker build -t fakenews-api:dev .
+uv run poe docker-run          # serves on http://127.0.0.1:8000
+uv run poe smoke-api           # end-to-end checks + latency against a running server
+```
+
+Measured with the limits of the target host (`--cpus 2 --memory 16g`): model load 6.1 s, `/predict` p50 278 ms / p95 389 ms over 20 calls, 7.3 GB RAM, clean shutdown on SIGTERM in about 1 s. The image holds 2.9 GB of weights and a 1.2 GB Python environment. CI builds the dependency stage on every push and checks that it contains CPU torch and no training packages.
 
 The original notebook is at `notebooks/archive/00_original_frozen_bert.ipynb`.
 
