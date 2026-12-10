@@ -21,7 +21,10 @@ ROOT = Path(__file__).resolve().parents[1]
 BOOTSTRAP = ROOT / "infra" / "bootstrap"
 DEMO = ROOT / "infra" / "demo"
 LOCAL_IMAGE = "fakenews-api:dev"
-MODEL_DIR = ROOT / "outputs" / "merged" / "v4"
+# The model baked into the image, passed to `docker build` so the tag and the weights agree.
+# v3 (0.5B): v4 (1.5B) took ~1.3 s per headline on Fargate, see docs/decisions/003.
+MODEL_DIR_REL = "outputs/merged/v3"
+MODEL_DIR = ROOT / MODEL_DIR_REL
 
 
 def run(cmd: list[str], *, capture: bool = False, stdin: str | None = None) -> str:
@@ -88,7 +91,10 @@ def push(region: str, repo_url: str) -> None:
     # No provenance attestation: it would add 2 untagged ECR entries per push, and the
     # lifecycle rule ("keep 2 images") counts entries, so it would no longer keep a rollback.
     # Cached layers: quick if nothing changed.
-    run(["docker", "build", "--provenance=false", "-t", LOCAL_IMAGE, "."])
+    run(
+        ["docker", "build", "--provenance=false", "--build-arg", f"MODEL_DIR={MODEL_DIR_REL}",
+         "-t", LOCAL_IMAGE, "."]
+    )  # fmt: skip
     password = run(["aws", "ecr", "get-login-password", "--region", region], capture=True)
     registry = repo_url.split("/", 1)[0]
     run(["docker", "login", "--username", "AWS", "--password-stdin", registry], stdin=password)

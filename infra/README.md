@@ -36,10 +36,10 @@ A 2-hour demo costs about $0.35. Ten of them in a month, plus image storage, is 
    terraform apply
    ```
 
-4. **Build and push the image** (needs `outputs/merged/v4` from `uv run poe merge`, and a clean git tree so the tag names the exact code):
+4. **Build and push the image** (needs `outputs/merged/v3` from `uv run poe merge`, and a clean git tree so the tag names the exact code):
 
    ```bash
-   uv run poe aws-demo push      # ~4 GB upload the first time; later pushes reuse layers
+   uv run poe aws-demo push      # ~3 GB upload the first time; later pushes reuse layers
    ```
 
 ## Each demo

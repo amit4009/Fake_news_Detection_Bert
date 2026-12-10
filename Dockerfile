@@ -36,12 +36,12 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ---------------------------------------------------------------- runtime
 FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
 
-ARG MODEL_DIR=outputs/merged/v4
+ARG MODEL_DIR=outputs/merged/v3
 
 RUN useradd --create-home --uid 1000 app
 WORKDIR /home/app
 
-# The model (3 GB) changes less often than the code, so its layer comes first.
+# The model (2 GB for v3; 3 GB for v4) changes less often than the code, so its layer comes first.
 COPY --chown=app:app ${MODEL_DIR} /model
 COPY --from=build --chown=app:app /opt/venv /opt/venv
 
