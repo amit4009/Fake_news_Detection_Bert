@@ -1,0 +1,70 @@
+"""Project configuration loaded from YAML and validated with Pydantic.
+
+Every script reads paths, seeds and hyperparameters from a config file instead of
+hard-coded constants. Unknown keys are rejected, so a typo such as ``test_szie``
+fails loudly instead of being silently ignored.
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Literal, Self
+
+import yaml
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from fakenews.utils import find_project_root
+
+
+class _StrictModel(BaseModel):
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+
+class PathsConfig(_StrictModel):
+    """Locations of data and outputs. Relative paths are resolved against the project root."""
+
+    raw_dir: Path = Path("data/raw")
+    processed_dir: Path = Path("data/processed")
+    reports_dir: Path = Path("reports")
+
+    def resolve(self, root: Path | None = None) -> PathsConfig:
+        """Return a copy with every relative path made absolute under ``root``."""
+        base = root or find_project_root()
+        return PathsConfig(
+            **{name: p if p.is_absolute() else base / p for name, p in self.model_dump().items()}
+        )
+
+
+class DataConfig(_StrictModel):
+    """How the raw data is read and split."""
+
+    true_file: str = "True.csv"
+    fake_file: str = "Fake.csv"
+    # Only titles: article bodies leak the label via the (Reuters) byline.
+    text_column: Literal["title"] = "title"
+    dedupe: bool = True
+    val_size: float = Field(default=0.15, gt=0, lt=0.5)
+    test_size: float = Field(default=0.15, gt=0, lt=0.5)
+
+    @model_validator(mode="after")
+    def _check_split_sizes(self) -> Self:
+        if self.val_size + self.test_size >= 0.5:
+            raise ValueError("val_size + test_size must leave at least half the data for training")
+        return self
+
+
+class ProjectConfig(_StrictModel):
+    """Top-level configuration."""
+
+    seed: int = 42
+    paths: PathsConfig = PathsConfig()
+    data: DataConfig = DataConfig()
+
+
+def load_config(path: str | Path) -> ProjectConfig:
+    """Load and validate a YAML config file. An empty file gives the defaults."""
+    with open(path, encoding="utf-8") as f:
+        raw = yaml.safe_load(f) or {}
+    if not isinstance(raw, dict):
+        raise ValueError(f"{path}: expected a mapping at the top level, got {type(raw).__name__}")
+    return ProjectConfig.model_validate(raw)

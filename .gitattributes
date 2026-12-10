@@ -1,0 +1,5 @@
+# Store text files with LF line endings on every OS (Windows dev, Linux CI)
+* text=auto eol=lf
+
+*.png binary
+*.ipynb text eol=lf

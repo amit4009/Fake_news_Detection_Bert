@@ -1,5 +1,7 @@
 # Fake News Detection with BERT
 
+[![CI](https://github.com/amit4009/Fake_news_Detection_Bert/actions/workflows/ci.yml/badge.svg)](https://github.com/amit4009/Fake_news_Detection_Bert/actions/workflows/ci.yml)
+
 ## Overview
 
 This project builds a BERT-based fake news classification model to classify news headlines as true or fake. The goal is to apply transformer-based NLP to misinformation detection and evaluate how well a BERT encoder with a trained classification head performs on a labeled news dataset.
@@ -110,40 +112,48 @@ Python, Pandas, NumPy, PyTorch, Hugging Face Transformers, BERT, Scikit-learn, M
 > The project is being rebuilt from a notebook into a production-style package. Folders under `src/fakenews/` fill in phase by phase.
 
 ```text
-fake-news-detection-bert/
-├── configs/               # YAML configs for data, training and serving
-├── data/                  # not in git: raw/ (True.csv, Fake.csv), processed/
+Fake_news_Detection_Bert/
+├── .github/workflows/ci.yml   # lint, type-check and test on every push and PR
+├── configs/base.yaml          # project config, validated by src/fakenews/config.py
+├── data/                      # not in git: raw/ (True.csv, Fake.csv), processed/
 ├── docs/
-│   ├── images/            # README images
-│   └── decisions/         # design decision records
-├── legacy/                # original Flask app, requirements.txt, myvenv.yml
+│   ├── images/                # README images
+│   └── decisions/             # design decision records
+├── legacy/                    # original Flask app, requirements.txt, myvenv.yml
 ├── notebooks/
-│   └── archive/           # 00_original_frozen_bert.ipynb
-├── reports/figures/       # generated metrics and plots
-├── scripts/
-│   └── gpu_smoke_test.py  # checks QLoRA training works on the local GPU
-├── src/fakenews/          # data, baselines, evaluation, training, inference, api, monitoring
+│   ├── 01_eda_and_baselines.ipynb   # Phase 0: leak-free split, shortcut probes, baselines
+│   └── archive/               # 00_original_frozen_bert.ipynb
+├── reports/                   # results tables and figures
+├── scripts/gpu_smoke_test.py  # checks QLoRA training works on the local GPU
+├── src/fakenews/              # package: config, utils, data, baselines, evaluation, training, ...
 ├── tests/
-├── pyproject.toml         # dependencies, managed with uv
-├── uv.lock
-└── README.md
+├── .pre-commit-config.yaml
+├── pyproject.toml             # dependencies, tool settings and tasks
+└── uv.lock
 ```
 
 ## How to Run
 
-Requires [uv](https://docs.astral.sh/uv/) and, for training, an NVIDIA GPU with CUDA 12.8+ drivers.
+Requires [uv](https://docs.astral.sh/uv/). Training needs an NVIDIA GPU with CUDA 12.8+ drivers.
 
 ```bash
-git clone https://github.com/amit4009/fake-news-detection-bert.git
-cd fake-news-detection-bert
-uv sync --extra train
+git clone https://github.com/amit4009/Fake_news_Detection_Bert.git
+cd Fake_news_Detection_Bert
+uv sync                      # installs everything, including the GPU training stack
+uv run pre-commit install    # run lint and format checks before every commit
 ```
 
-Download `True.csv` and `Fake.csv` from the Kaggle "Fake and Real News" dataset into `data/raw/`, then check the GPU setup:
+Download `True.csv` and `Fake.csv` from the Kaggle "Fake and Real News" dataset into `data/raw/`.
 
-```bash
-uv run --extra train python scripts/gpu_smoke_test.py
-```
+Common tasks (defined in `pyproject.toml`, run with [poethepoet](https://poethepoet.natn.io/)):
+
+| Command | What it does |
+| --- | --- |
+| `uv run poe check` | Everything CI runs: lint, format check, type-check, tests |
+| `uv run poe test` | Tests with coverage |
+| `uv run poe format` | Auto-format the code |
+| `uv run poe smoke` | QLoRA GPU smoke test |
+| `uv run poe notebook` | Open the Phase 0 notebook |
 
 The original notebook is at `notebooks/archive/00_original_frozen_bert.ipynb`.
 

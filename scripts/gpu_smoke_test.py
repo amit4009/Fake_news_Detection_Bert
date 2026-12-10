@@ -5,14 +5,15 @@ and runs a few training steps on real headlines. Reports speed, peak GPU memory,
 and whether the loss is finite and falling.
 
 Usage:
-    uv run --extra train python scripts/gpu_smoke_test.py
-    uv run --extra train python scripts/gpu_smoke_test.py --model Qwen/Qwen2.5-0.5B --steps 10
+    uv run poe smoke
+    uv run python scripts/gpu_smoke_test.py --model Qwen/Qwen2.5-0.5B --steps 10
 """
 
 from __future__ import annotations
 
 import argparse
 import csv
+import math
 import os
 import random
 import sys
@@ -27,6 +28,8 @@ if sys.platform == "win32":
 import torch
 from peft import LoraConfig, TaskType, get_peft_model, prepare_model_for_kbit_training
 from transformers import AutoModelForSequenceClassification, AutoTokenizer, BitsAndBytesConfig
+
+from fakenews.utils import seed_everything
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW_DIR = ROOT / "data" / "raw"
@@ -58,7 +61,7 @@ def main() -> int:
         print("FAIL: CUDA is not available to PyTorch.")
         return 1
 
-    torch.manual_seed(args.seed)
+    seed_everything(args.seed)
     gpu = torch.cuda.get_device_name(0)
     cap = torch.cuda.get_device_capability(0)
     compute_dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
@@ -94,7 +97,15 @@ def main() -> int:
         r=16,
         lora_alpha=32,
         lora_dropout=0.05,
-        target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
+        target_modules=[
+            "q_proj",
+            "k_proj",
+            "v_proj",
+            "o_proj",
+            "gate_proj",
+            "up_proj",
+            "down_proj",
+        ],
     )
     model = get_peft_model(model, lora)
     model.print_trainable_parameters()
@@ -109,7 +120,11 @@ def main() -> int:
     for step in range(args.steps):
         sl = slice(step * args.batch_size, (step + 1) * args.batch_size)
         batch = tokenizer(
-            texts[sl], padding=True, truncation=True, max_length=args.max_length, return_tensors="pt"
+            texts[sl],
+            padding=True,
+            truncation=True,
+            max_length=args.max_length,
+            return_tensors="pt",
         ).to(0)
         y = torch.tensor(labels[sl], device=0)
         torch.cuda.synchronize()
@@ -131,7 +146,7 @@ def main() -> int:
     warm = step_times[3:] or step_times
     ms_per_step = 1000 * sum(warm) / len(warm)
     first, last = sum(losses[:5]) / 5, sum(losses[-5:]) / 5
-    finite = all(l == l and l != float("inf") for l in losses)
+    finite = all(math.isfinite(x) for x in losses)
     est_epoch_min = (31_000 / args.batch_size) * ms_per_step / 1000 / 60
 
     print("\n=== Result ===")
@@ -140,7 +155,11 @@ def main() -> int:
     print(f"Estimated time per epoch on ~31k training titles: {est_epoch_min:.1f} min")
     print(f"Loss: first 5 steps avg {first:.4f} -> last 5 steps avg {last:.4f}")
     ok = finite and last < first
-    print("PASS: QLoRA training works on this GPU." if ok else "CHECK: loss did not fall or was not finite.")
+    print(
+        "PASS: QLoRA training works on this GPU."
+        if ok
+        else "CHECK: loss did not fall or was not finite."
+    )
     return 0 if ok else 2
 
 

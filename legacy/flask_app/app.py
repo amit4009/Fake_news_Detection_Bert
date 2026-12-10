@@ -15,7 +15,7 @@ class BERT_Arch(nn.Module):
         self.fc1 = nn.Linear(768, 512)
         self.fc2 = nn.Linear(512, 2)
         self.softmax = nn.LogSoftmax(dim=1)
-    
+
     def forward(self, sent_id, mask):
         cls_hs = self.bert(sent_id, attention_mask=mask)['pooler_output']
         x = self.fc1(cls_hs)
@@ -51,7 +51,7 @@ def predict(text, model, tokenizer):
     with torch.no_grad():
         preds = model(seq, mask)
         preds = preds.detach().cpu().numpy()
-    
+
     prob = np.exp(preds[0][np.argmax(preds)])
     label = np.argmax(preds)
     label_str = "Fake" if label == 1 else "Real"
