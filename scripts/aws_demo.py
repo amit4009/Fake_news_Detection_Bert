@@ -59,7 +59,9 @@ def latest_image(region: str, repo_url: str) -> str:
     tag = run(
         [
             "aws", "ecr", "describe-images", "--region", region, "--repository-name", repo,
-            "--query", "sort_by(imageDetails,&imagePushedAt)[-1].imageTags[0]", "--output", "text",
+            # tagged images only: untagged entries (e.g. older pushes' child manifests) have no tag
+            "--query", "sort_by(imageDetails[?imageTags],&imagePushedAt)[-1].imageTags[0]",
+            "--output", "text",
         ],
         capture=True,
     )  # fmt: skip
@@ -83,7 +85,10 @@ def push(region: str, repo_url: str) -> None:
         return
     if run(["git", "status", "--porcelain", "--untracked-files=no"], capture=True):
         sys.exit("Uncommitted changes: commit first so the image tag names the code inside it.")
-    run(["docker", "build", "-t", LOCAL_IMAGE, "."])  # cached layers: quick if nothing changed
+    # No provenance attestation: it would add 2 untagged ECR entries per push, and the
+    # lifecycle rule ("keep 2 images") counts entries, so it would no longer keep a rollback.
+    # Cached layers: quick if nothing changed.
+    run(["docker", "build", "--provenance=false", "-t", LOCAL_IMAGE, "."])
     password = run(["aws", "ecr", "get-login-password", "--region", region], capture=True)
     registry = repo_url.split("/", 1)[0]
     run(["docker", "login", "--username", "AWS", "--password-stdin", registry], stdin=password)
