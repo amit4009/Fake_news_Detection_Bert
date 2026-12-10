@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import math
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -112,9 +112,15 @@ def train_evaluate_log(
     experiment: str = "baselines",
     model_family: str = "baseline",
     extra_tags: Mapping[str, str] | None = None,
+    system_metrics: bool = False,
+    on_fitted: Callable[[Classifier, EvalReport, str], None] | None = None,
     root: Path | None = None,
 ) -> EvalReport:
-    """Fit on the strategy's training split, evaluate on every test set, log one MLflow run."""
+    """Fit on the strategy's training split, evaluate on every test set, log one MLflow run.
+
+    ``on_fitted(clf, report, run_id)`` runs inside the MLflow run after evaluation, e.g. to save
+    and register a model's weights.
+    """
     tags = {
         "phase": "3",
         "leaderboard": "true",
@@ -125,8 +131,13 @@ def train_evaluate_log(
         **(extra_tags or {}),
     }
     with start_run(
-        experiment, config, run_name=f"{clf.name} [{data.strategy}]", tags=tags, root=root
-    ):
+        experiment,
+        config,
+        run_name=f"{clf.name} [{data.strategy}]",
+        tags=tags,
+        system_metrics=system_metrics,
+        root=root,
+    ) as run:
         start = time.perf_counter()
         clf.fit(data.train["title"].tolist(), data.train["label"].tolist())
         fit_seconds = time.perf_counter() - start
@@ -134,4 +145,6 @@ def train_evaluate_log(
         report = evaluate(clf, data, config.eval, config.seed)
         mlflow.log_metric("fit_seconds", fit_seconds)
         log_report(report, config.eval)
+        if on_fitted is not None:
+            on_fitted(clf, report, run.info.run_id)
     return report

@@ -7,8 +7,9 @@ fails loudly instead of being silently ignored.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal, Self
+from typing import Any, Literal, Self
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -94,6 +95,53 @@ class EvalConfig(_StrictModel):
     error_examples: int = Field(default=50, ge=0)
 
 
+class LoraSettings(_StrictModel):
+    """LoRA adapter shape. Update = (alpha / r) * B @ A on each target projection."""
+
+    r: int = Field(default=16, ge=1)
+    alpha: int = Field(default=32, ge=1)
+    dropout: float = Field(default=0.05, ge=0, lt=1)
+    target_modules: tuple[str, ...] = (
+        "q_proj",
+        "k_proj",
+        "v_proj",
+        "o_proj",
+        "gate_proj",
+        "up_proj",
+        "down_proj",
+    )
+
+
+class QLoRAConfig(_StrictModel):
+    """QLoRA fine-tuning of a decoder LLM as a 2-class sequence classifier."""
+
+    base_model: str = "Qwen/Qwen2.5-1.5B"
+    revision: str | None = None  # pin a Hub commit for reproducibility
+    quantize_4bit: bool = True  # NF4 + double quantization; False = 16-bit base (tests, CPU)
+    split_strategy: Literal["random", "temporal"] = "random"
+    max_length: int = Field(default=64, ge=8)  # Qwen tokens; covers >99.9% of titles
+    batch_size: int = Field(default=16, ge=1)
+    eval_batch_size: int = Field(default=64, ge=1)
+    grad_accum_steps: int = Field(default=1, ge=1)
+    epochs: float = Field(default=2.0, gt=0)
+    learning_rate: float = Field(default=2e-4, gt=0)
+    weight_decay: float = Field(default=0.0, ge=0)
+    warmup_ratio: float = Field(default=0.03, ge=0, lt=1)
+    max_grad_norm: float = Field(default=1.0, gt=0)
+    eval_every_steps: int = Field(default=400, ge=1)
+    early_stopping_patience: int = Field(default=3, ge=1)  # evaluations without improvement
+    # Share of training titles replaced by their style-neutralized form each epoch, so the
+    # model can't rely on capitals, tags and curly quotes. 0 = off.
+    style_augment_prob: float = Field(default=0.0, ge=0, le=1)
+    # Which validation set picks the best checkpoint. Raw validation titles still carry the
+    # style shortcuts, so selecting on them rewards shortcut learning (pilot: val F1 1.00,
+    # style-neutral test 0.60). Selecting on the style-neutral version matches the goal.
+    select_on: Literal["raw", "style_neutral"] = "style_neutral"
+    max_train_samples: int | None = Field(default=None, ge=10)  # pilot runs
+    gradient_checkpointing: bool = True
+    lora: LoraSettings = LoraSettings()
+
+
 class ProjectConfig(_StrictModel):
     """Top-level configuration."""
 
@@ -102,12 +150,50 @@ class ProjectConfig(_StrictModel):
     data: DataConfig = DataConfig()
     tracking: TrackingConfig = TrackingConfig()
     eval: EvalConfig = EvalConfig()
+    qlora: QLoRAConfig = QLoRAConfig()
 
 
-def load_config(path: str | Path) -> ProjectConfig:
-    """Load and validate a YAML config file. An empty file gives the defaults."""
+def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
+    merged = dict(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _deep_merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def _read_yaml(path: Path) -> dict[str, Any]:
+    """Read a YAML mapping, resolving ``extends: <file>`` (relative to this file) recursively."""
     with open(path, encoding="utf-8") as f:
         raw = yaml.safe_load(f) or {}
     if not isinstance(raw, dict):
         raise ValueError(f"{path}: expected a mapping at the top level, got {type(raw).__name__}")
+    parent = raw.pop("extends", None)
+    if parent is None:
+        return raw
+    return _deep_merge(_read_yaml(path.parent / str(parent)), raw)
+
+
+def parse_overrides(items: Sequence[str]) -> dict[str, Any]:
+    """Turn ["qlora.epochs=1", "seed=7"] into a nested dict; values are parsed as YAML."""
+    result: dict[str, Any] = {}
+    for item in items:
+        key, sep, value = item.partition("=")
+        if not sep or not key:
+            raise ValueError(f"override must look like section.key=value, got {item!r}")
+        node = result
+        *parents, leaf = key.split(".")
+        for part in parents:
+            node = node.setdefault(part, {})
+        node[leaf] = yaml.safe_load(value)
+    return result
+
+
+def load_config(path: str | Path, overrides: Sequence[str] = ()) -> ProjectConfig:
+    """Load and validate a YAML config file, then apply ``key=value`` overrides.
+
+    An empty file gives the defaults. ``extends: base.yaml`` inherits from another file.
+    """
+    raw = _deep_merge(_read_yaml(Path(path)), parse_overrides(overrides))
     return ProjectConfig.model_validate(raw)
