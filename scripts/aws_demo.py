@@ -147,6 +147,8 @@ def main() -> None:
         try:
             url = tf_output(DEMO, "url")
         except subprocess.CalledProcessError:
+            url = ""
+        if not url:  # never applied (error) or destroyed (empty outputs)
             print("Demo stack is down (nothing billed per hour).")
             return
         svc = run(
