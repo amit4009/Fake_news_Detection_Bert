@@ -1,0 +1,55 @@
+# Alert rules for the fake-news API. What each one means and what to do: docs/runbook.md.
+# Shown at http://127.0.0.1:9090/alerts; no Alertmanager in the local stack (it would route
+# them to email, Slack or a pager).
+groups:
+  - name: fakenews-api
+    rules:
+      - alert: FakenewsApiDown
+        expr: up{job="fakenews-api"} == 0
+        for: 2m
+        labels: {severity: critical}
+        annotations:
+          summary: The API has not answered a metrics scrape for 2 minutes.
+
+      # Single-title calls only: a batch of 16 takes several seconds by design.
+      - alert: FakenewsHighLatency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{handler="/predict"}[5m]))
+          ) > 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "p95 latency of /predict is {{ $value | humanizeDuration }} (limit 1 s)."
+
+      - alert: FakenewsHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{status="5xx"}[5m]))
+            / sum(rate(http_requests_total{handler!="/metrics"}[5m])) > 0.01
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value | humanizePercentage }} of requests fail with 5xx (limit 1%)."
+
+      # Baseline 0.45 = share of "fake" predictions when 1,000 validation titles were replayed
+      # (docs/decisions/004-monitoring.md). Needs at least 200 predictions in the day.
+      - alert: FakenewsFakeShareShift
+        expr: |
+          (
+            abs(
+              sum(increase(fakenews_predictions_total{label="fake"}[1d]))
+                / sum(increase(fakenews_predictions_total[1d]))
+              - 0.45
+            ) > 0.15
+          )
+          and on () sum(increase(fakenews_predictions_total[1d])) > 200
+        for: 30m
+        labels: {severity: warning}
+        annotations:
+          summary: "Predicted fake share moved {{ $value | humanizePercentage }} from its 45% baseline."
+
+      - alert: FakenewsPredictionLogFailing
+        expr: increase(fakenews_prediction_errors_total{reason="log_error"}[10m]) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: Predictions are served but not logged; drift reports will miss them.

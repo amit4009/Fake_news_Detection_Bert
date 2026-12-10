@@ -38,7 +38,8 @@ FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
 
 ARG MODEL_DIR=outputs/merged/v3
 
-RUN useradd --create-home --uid 1000 app
+RUN useradd --create-home --uid 1000 app \
+    && install -d -o app -g app /home/app/data   # prediction log (FAKENEWS_PREDICTION_DB), off by default
 WORKDIR /home/app
 
 # The model (2 GB for v3; 3 GB for v4) changes less often than the code, so its layer comes first.

@@ -1,0 +1,79 @@
+{
+  "n_reference": 1000,
+  "n_current": 1000,
+  "enough_data": true,
+  "checks": [
+    {
+      "name": "psi_n_chars",
+      "value": 0.18408821603374786,
+      "threshold": 0.2,
+      "drifted": false,
+      "detail": "median 71 -> 69"
+    },
+    {
+      "name": "psi_n_words",
+      "value": 0.0928907497629187,
+      "threshold": 0.2,
+      "drifted": false,
+      "detail": "median 12 -> 12"
+    },
+    {
+      "name": "psi_upper_share",
+      "value": 1.8194852446639096,
+      "threshold": 0.2,
+      "drifted": true,
+      "detail": "median 0.114 -> 0.169"
+    },
+    {
+      "name": "psi_p_fake",
+      "value": 3.7232942469184396,
+      "threshold": 0.2,
+      "drifted": true,
+      "detail": "median 0.0167 -> 1"
+    },
+    {
+      "name": "fake_share_delta",
+      "value": 0.411,
+      "threshold": 0.15,
+      "drifted": true,
+      "detail": "45.3% -> 86.4%"
+    },
+    {
+      "name": "oov_rate_delta",
+      "value": 0.2284494721188563,
+      "threshold": 0.1,
+      "drifted": true,
+      "detail": "27.7% held-out reference -> 50.6% current"
+    },
+    {
+      "name": "domain_auc",
+      "value": 0.9777149999999999,
+      "threshold": 0.75,
+      "drifted": true,
+      "detail": "0.5 = indistinguishable"
+    }
+  ],
+  "reference_fake_share": 0.453,
+  "current_fake_share": 0.864,
+  "performance": {
+    "reference": {
+      "n_labelled": 178.0,
+      "accuracy": 1.0,
+      "macro_f1": 1.0
+    },
+    "current": {
+      "n_labelled": 178.0,
+      "accuracy": 0.28651685393258425,
+      "macro_f1": 0.2854117275169907
+    }
+  },
+  "notes": [],
+  "drifted": true,
+  "drifted_checks": [
+    "psi_upper_share",
+    "psi_p_fake",
+    "fake_share_delta",
+    "oov_rate_delta",
+    "domain_auc"
+  ]
+}

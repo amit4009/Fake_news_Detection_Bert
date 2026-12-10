@@ -142,6 +142,28 @@ class QLoRAConfig(_StrictModel):
     lora: LoraSettings = LoraSettings()
 
 
+class DriftThresholds(_StrictModel):
+    """When a drift check counts as drifted. See docs/decisions/004-monitoring.md."""
+
+    # Population stability index: < 0.1 stable, 0.1-0.2 moderate, > 0.2 significant shift.
+    psi: float = Field(default=0.2, gt=0)
+    # Share of predictions labelled "fake", in absolute points (0.15 = 15 points).
+    fake_share_delta: float = Field(default=0.15, gt=0, lt=1)
+    # ROC-AUC of a classifier telling current titles from reference titles (0.5 = same).
+    domain_auc: float = Field(default=0.75, gt=0.5, lt=1)
+    # Rise in the share of words never seen in the reference window.
+    oov_rate_delta: float = Field(default=0.10, gt=0, lt=1)
+
+
+class MonitoringConfig(_StrictModel):
+    """Drift report settings (scripts/drift_report.py)."""
+
+    thresholds: DriftThresholds = DriftThresholds()
+    psi_bins: int = Field(default=10, ge=4)
+    min_window: int = Field(default=200, ge=20)  # fewer predictions than this: no verdict
+    domain_cv_folds: int = Field(default=5, ge=2)
+
+
 class ProjectConfig(_StrictModel):
     """Top-level configuration."""
 
@@ -151,6 +173,7 @@ class ProjectConfig(_StrictModel):
     tracking: TrackingConfig = TrackingConfig()
     eval: EvalConfig = EvalConfig()
     qlora: QLoRAConfig = QLoRAConfig()
+    monitoring: MonitoringConfig = MonitoringConfig()
 
 
 def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:

@@ -43,6 +43,7 @@ class BatchPredictRequest(_Strict):
 
 
 class PredictionOut(BaseModel):
+    prediction_id: str = Field(description="Quote this id in POST /feedback")
     label: Literal["fake", "true"]
     p_fake: float = Field(ge=0, le=1, description="Calibrated probability that the title is fake")
     truncated: bool = Field(description="Title was longer than the model reads; only its start")
@@ -57,6 +58,17 @@ class BatchPredictResponse(BaseModel):
     predictions: list[PredictionOut]
     model_version: str | None
     latency_ms: float
+
+
+class FeedbackRequest(_Strict):
+    prediction_id: str = Field(min_length=1, max_length=64)
+    label: Literal["fake", "true"] = Field(description="The correct label for that headline")
+
+
+class FeedbackResponse(BaseModel):
+    prediction_id: str
+    predicted: Literal["fake", "true"]
+    correct: bool
 
 
 class HealthResponse(BaseModel):
