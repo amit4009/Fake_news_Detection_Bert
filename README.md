@@ -94,8 +94,8 @@ The sample predictions correctly identified the first two examples as fake and t
 
 ## Web Application
 
-The repository includes a basic Flask application structure for serving predictions through a web interface.
-![alt text](images/web_app.png)
+The original Flask demo is kept in `legacy/flask_app/` for reference. It will be replaced by a FastAPI service.
+![Flask web app](docs/images/web_app.png)
 
 ## Business Impact
 
@@ -107,40 +107,45 @@ Python, Pandas, NumPy, PyTorch, Hugging Face Transformers, BERT, Scikit-learn, M
 
 ## Repository Structure
 
+> The project is being rebuilt from a notebook into a production-style package. Folders under `src/fakenews/` fill in phase by phase.
+
 ```text
 fake-news-detection-bert/
-├── images/
-├── templates/
-├── Fake.csv
-├── True.csv
-├── Fake_News_Detection_BERT.ipynb
-├── app.py
-├── tokenizer.pickle
-├── requirements.txt
-├── myvenv.yml
+├── configs/               # YAML configs for data, training and serving
+├── data/                  # not in git: raw/ (True.csv, Fake.csv), processed/
+├── docs/
+│   ├── images/            # README images
+│   └── decisions/         # design decision records
+├── legacy/                # original Flask app, requirements.txt, myvenv.yml
+├── notebooks/
+│   └── archive/           # 00_original_frozen_bert.ipynb
+├── reports/figures/       # generated metrics and plots
+├── scripts/
+│   └── gpu_smoke_test.py  # checks QLoRA training works on the local GPU
+├── src/fakenews/          # data, baselines, evaluation, training, inference, api, monitoring
+├── tests/
+├── pyproject.toml         # dependencies, managed with uv
+├── uv.lock
 └── README.md
 ```
 
 ## How to Run
 
+Requires [uv](https://docs.astral.sh/uv/) and, for training, an NVIDIA GPU with CUDA 12.8+ drivers.
+
 ```bash
 git clone https://github.com/amit4009/fake-news-detection-bert.git
 cd fake-news-detection-bert
-pip install -r requirements.txt
-jupyter notebook
+uv sync --extra train
 ```
 
-Then open:
-
-```text
-Fake_News_Detection_BERT.ipynb
-```
-
-## Run the Flask App
+Download `True.csv` and `Fake.csv` from the Kaggle "Fake and Real News" dataset into `data/raw/`, then check the GPU setup:
 
 ```bash
-python app.py
+uv run --extra train python scripts/gpu_smoke_test.py
 ```
+
+The original notebook is at `notebooks/archive/00_original_frozen_bert.ipynb`.
 
 ## Limitations
 

@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# Model artifacts and caches
+*.pt
+*.safetensors
+outputs/
+mlruns/
+.hf_cache/
+
+# Data (downloaded or generated, never committed)
+/data/
+
+# Legacy binary artifacts
+*.pickle
+
+# Secrets
+.env
+
+# Private interview notes (not part of the project)
+/interview_prep/
