@@ -43,6 +43,7 @@ from transformers import (
 
 from fakenews.config import QLoRAConfig
 from fakenews.data.shortcuts import neutralize
+from fakenews.evaluation.calibration import sigmoid
 from fakenews.evaluation.metrics import classification_metrics
 from fakenews.evaluation.protocol import FloatArray
 
@@ -60,6 +61,47 @@ def _compute_dtype() -> torch.dtype:
     if _has_cuda():
         return torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
     return torch.float32
+
+
+def score_logits(
+    model: Any,
+    tokenizer: PreTrainedTokenizerBase,
+    texts: Sequence[str],
+    *,
+    max_length: int,
+    batch_size: int,
+    device: torch.device,
+    dtype: torch.dtype,
+) -> FloatArray:
+    """Log-odds of "fake" (logit[fake] - logit[true]) per text, in input order.
+
+    Shared by training-time evaluation and the serving Predictor, so both score identically.
+    sigmoid(log-odds) equals softmax(logits)[fake]; temperature scaling divides the log-odds.
+    """
+    model.eval()
+    texts = list(texts)
+    order = np.argsort([len(t) for t in texts])  # similar lengths per batch = less padding
+    out = np.empty(len(texts), dtype=np.float64)
+    with torch.no_grad():
+        for begin in range(0, len(texts), batch_size):
+            idx = order[begin : begin + batch_size]
+            batch = tokenizer(
+                [texts[i] for i in idx],
+                padding=True,
+                truncation=True,
+                max_length=max_length,
+                return_tensors="pt",
+            )
+            inputs = {k: v.to(device) for k, v in batch.items()}
+            with torch.autocast(device.type, dtype=dtype, enabled=device.type == "cuda"):
+                logits = model(**inputs).logits.float()
+            out[idx] = (logits[:, 1] - logits[:, 0]).cpu().numpy()
+    return out
+
+
+def token_counts(tokenizer: PreTrainedTokenizerBase, texts: Sequence[str]) -> list[int]:
+    """Untruncated token count per text (to flag inputs longer than max_length)."""
+    return [len(ids) for ids in tokenizer(list(texts), truncation=False)["input_ids"]]
 
 
 class QLoRAClassifier:
@@ -239,21 +281,22 @@ class QLoRAClassifier:
     def _autocast(self) -> bool:
         return bool(self.device.type == "cuda")
 
-    def predict_proba(self, texts: Sequence[str]) -> FloatArray:
-        if self.model is None:
+    def predict_logits(self, texts: Sequence[str]) -> FloatArray:
+        """Log-odds of fake per text (uncalibrated; temperature scaling divides these)."""
+        if self.model is None or self.tokenizer is None:
             raise RuntimeError("call fit() or load_adapter() first")
-        self.model.eval()
-        texts = list(texts)
-        order = np.argsort([len(t) for t in texts])  # similar lengths per batch = less padding
-        p_fake = np.empty(len(texts), dtype=np.float64)
-        with torch.no_grad():
-            for begin in range(0, len(texts), self.cfg.eval_batch_size):
-                idx = order[begin : begin + self.cfg.eval_batch_size]
-                inputs = self._encode([texts[i] for i in idx])
-                with torch.autocast(self.device.type, dtype=self.dtype, enabled=self._autocast):
-                    logits = self.model(**inputs).logits.float()
-                p_fake[idx] = torch.softmax(logits, dim=-1)[:, 1].cpu().numpy()
-        return p_fake
+        return score_logits(
+            self.model,
+            self.tokenizer,
+            texts,
+            max_length=self.cfg.max_length,
+            batch_size=self.cfg.eval_batch_size,
+            device=self.device,
+            dtype=self.dtype,
+        )
+
+    def predict_proba(self, texts: Sequence[str]) -> FloatArray:
+        return sigmoid(self.predict_logits(texts))
 
     def params(self) -> dict[str, Any]:
         cfg = self.cfg.model_dump(mode="json")

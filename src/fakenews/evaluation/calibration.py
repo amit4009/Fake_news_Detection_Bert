@@ -41,3 +41,52 @@ def expected_calibration_error(y_true: IntArray, p_fake: FloatArray, n_bins: int
     curve = reliability_curve(y_true, p_fake, n_bins)
     weights = curve.counts / curve.counts.sum()
     return float(np.sum(weights * np.abs(curve.observed_rate - curve.mean_predicted)))
+
+
+# ---------------------------------------------------------------- temperature scaling
+def sigmoid(z: FloatArray) -> FloatArray:
+    """Numerically stable logistic function."""
+    z = np.asarray(z, dtype=np.float64)
+    out: FloatArray = np.exp(-np.logaddexp(0.0, -z))
+    return out
+
+
+def binary_nll(y_true: IntArray, logits: FloatArray, temperature: float = 1.0) -> float:
+    """Mean negative log-likelihood (log loss) of sigmoid(logits / temperature)."""
+    z = np.asarray(logits, dtype=np.float64) / temperature
+    y = np.asarray(y_true, dtype=np.float64)
+    # -log sigmoid(z) = logaddexp(0, -z); -log(1 - sigmoid(z)) = logaddexp(0, z)
+    return float(np.mean(y * np.logaddexp(0.0, -z) + (1 - y) * np.logaddexp(0.0, z)))
+
+
+def fit_temperature(
+    y_true: IntArray,
+    logits: FloatArray,
+    bounds: tuple[float, float] = (0.05, 50.0),
+    tol: float = 1e-6,
+) -> float:
+    """Temperature T minimizing validation log loss of sigmoid(logits / T).
+
+    One scalar, so it never changes which side of 0.5 a prediction falls on (accuracy and
+    F1 at threshold 0.5 are unchanged); it only stretches or squeezes confidence. The loss is
+    convex in 1/T, so a golden-section search on 1/T finds the global minimum.
+    """
+    lo, hi = 1.0 / bounds[1], 1.0 / bounds[0]
+
+    def loss(inv_t: float) -> float:
+        return binary_nll(y_true, logits, 1.0 / inv_t)
+
+    ratio = (np.sqrt(5.0) - 1.0) / 2.0
+    a, b = lo, hi
+    c, d = b - ratio * (b - a), a + ratio * (b - a)
+    fc, fd = loss(c), loss(d)
+    while b - a > tol:
+        if fc < fd:
+            b, d, fd = d, c, fc
+            c = b - ratio * (b - a)
+            fc = loss(c)
+        else:
+            a, c, fc = c, d, fd
+            d = a + ratio * (b - a)
+            fd = loss(d)
+    return float(1.0 / ((a + b) / 2.0))
