@@ -35,7 +35,7 @@ So ~3.5x slower than the laptop proxy, and almost all of it is compute, not netw
 
 Image `fakenews-api:v3-ac0710b` (1.16 GB compressed vs 2.82 GB for v4), same task size (2 vCPU / 10 GB), rolling update from v4 with no downtime. Smoke test 7/7 pass.
 
-| Measure (20 `/predict` calls, mixed headlines) | v4 (1.5B) | v3 (0.5B) |
+| Measure (`/predict` calls: v4 10, v3 20) | v4 (1.5B) | v3 (0.5B) |
 | --- | ---: | ---: |
 | Server-side model time p50 / p95 | ~1,280 ms | 370 / 471 ms |
 | Client p50 / p95 (incl. ~46 ms network) | 1,411 / 1,433 ms | 434 / 540 ms |
