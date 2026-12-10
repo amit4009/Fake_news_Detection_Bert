@@ -33,4 +33,11 @@ So ~3.5x slower than the laptop proxy, and almost all of it is compute, not netw
 
 ## Result on Fargate
 
-To be filled in after the v3 deployment.
+Image `fakenews-api:v3-ac0710b` (1.16 GB compressed vs 2.82 GB for v4), same task size (2 vCPU / 10 GB), rolling update from v4 with no downtime. Smoke test 7/7 pass.
+
+| Measure (20 `/predict` calls, mixed headlines) | v4 (1.5B) | v3 (0.5B) |
+| --- | ---: | ---: |
+| Server-side model time p50 / p95 | ~1,280 ms | 370 / 471 ms |
+| Client p50 / p95 (incl. ~46 ms network) | 1,411 / 1,433 ms | 434 / 540 ms |
+
+v3 meets the rule (p95 471 ms < 500 ms), but with little headroom: v3 is ~3.4x slower on Fargate than on the laptop, the same ratio as v4. If latency needs margin, the next steps are ONNX Runtime / int8 on CPU, then a larger task.

@@ -194,7 +194,7 @@ uv run poe docker-run          # serves on http://127.0.0.1:8000
 uv run poe smoke-api           # end-to-end checks + latency against a running server
 ```
 
-Measured locally for the v4 image with the limits of the target host (`--cpus 2 --memory 16g`): model load 6.1 s, `/predict` p50 278 ms / p95 389 ms over 20 calls, 7.3 GB RAM, clean shutdown on SIGTERM in about 1 s. The image holds 2.9 GB of weights and a 1.2 GB Python environment. CI builds the dependency stage on every push and checks that it contains CPU torch and no training packages.
+On Fargate (2 vCPU), the served v3 model takes p50 370 / p95 471 ms per headline; v4 took ~1.3 s there, which is why v3 is served ([decision 003](docs/decisions/003-serve-0.5b-on-fargate.md)). Measured locally for the v4 image with the limits of the target host (`--cpus 2 --memory 16g`): model load 6.1 s, `/predict` p50 278 ms / p95 389 ms over 20 calls, 7.3 GB RAM, clean shutdown on SIGTERM in about 1 s. The image holds 2.9 GB of weights and a 1.2 GB Python environment. CI builds the dependency stage on every push and checks that it contains CPU torch and no training packages.
 
 ### AWS demo (on demand)
 
