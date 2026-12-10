@@ -40,11 +40,19 @@ class DataConfig(_StrictModel):
 
     true_file: str = "True.csv"
     fake_file: str = "Fake.csv"
+    # SHA-256 of the raw files; the build stops if the data on disk is different.
+    expected_sha256: dict[str, str] = Field(default_factory=dict)
     # Only titles: article bodies leak the label via the (Reuters) byline.
     text_column: Literal["title"] = "title"
     dedupe: bool = True
     val_size: float = Field(default=0.15, gt=0, lt=0.5)
     test_size: float = Field(default=0.15, gt=0, lt=0.5)
+    split_strategies: tuple[Literal["random", "temporal"], ...] = ("random", "temporal")
+    # True and fake articles cover different date ranges; use only the shared window so the
+    # temporal split doesn't let "older" mean "fake".
+    temporal_overlap_only: bool = True
+    ood_sources: tuple[Literal["politifact", "gossipcop"], ...] = ("politifact", "gossipcop")
+    ood_subdir: str = "fakenewsnet"
 
     @model_validator(mode="after")
     def _check_split_sizes(self) -> Self:
@@ -53,12 +61,34 @@ class DataConfig(_StrictModel):
         return self
 
 
+class TrackingConfig(_StrictModel):
+    """Where MLflow stores runs (SQLite) and artifacts (files).
+
+    Relative paths are resolved against the project root.
+    """
+
+    db_path: Path = Path("mlruns/mlflow.db")
+    artifact_root: Path = Path("mlruns/artifacts")
+    registered_model: str = "fakenews-classifier"
+
+    def tracking_uri(self, root: Path | None = None) -> str:
+        """SQLAlchemy URI for the SQLite backend, always absolute so the cwd doesn't matter."""
+        base = root or find_project_root()
+        db = self.db_path if self.db_path.is_absolute() else base / self.db_path
+        return f"sqlite:///{db.as_posix()}"
+
+    def artifact_dir(self, root: Path | None = None) -> Path:
+        base = root or find_project_root()
+        return self.artifact_root if self.artifact_root.is_absolute() else base / self.artifact_root
+
+
 class ProjectConfig(_StrictModel):
     """Top-level configuration."""
 
     seed: int = 42
     paths: PathsConfig = PathsConfig()
     data: DataConfig = DataConfig()
+    tracking: TrackingConfig = TrackingConfig()
 
 
 def load_config(path: str | Path) -> ProjectConfig:
