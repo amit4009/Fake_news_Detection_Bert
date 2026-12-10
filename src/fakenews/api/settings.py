@@ -9,8 +9,9 @@ FAKENEWS_TORCH_THREADS     (torch default)                          CPU threads 
 FAKENEWS_MAX_BATCH         16                                       titles per /predict/batch call
 =========================  =======================================  ================================
 
-The CPU deployment serves the merged weights folder (``outputs/merged/v4``, see
-docs/decisions/001-serving-model.md); a GPU machine can load ``@champion`` (4-bit adapter) directly.
+The CPU deployment serves the merged weights folder (``outputs/merged/v3``, see
+docs/decisions/003-serve-0.5b-on-fargate.md); a GPU machine can load ``@champion`` (4-bit adapter)
+directly.
 """
 
 from __future__ import annotations

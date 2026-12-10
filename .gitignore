@@ -28,3 +28,10 @@ mlruns/
 
 # Private interview notes (not part of the project)
 /interview_prep/
+
+# Terraform: providers, state and local variables (may hold your email); keep .terraform.lock.hcl
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfplan

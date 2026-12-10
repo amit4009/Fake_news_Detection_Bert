@@ -113,7 +113,9 @@ Python, Pandas, NumPy, PyTorch, Hugging Face Transformers, BERT, Scikit-learn, M
 
 ```text
 Fake_news_Detection_Bert/
-├── .github/workflows/ci.yml   # lint, type-check and test on every push and PR
+├── .github/workflows/ci.yml   # lint, type-check, test, and build the serving image's dependencies
+├── Dockerfile                 # CPU serving image (merged v4 + FastAPI)
+├── infra/                     # Terraform: bootstrap (ECR, state, budget) + on-demand demo (ECS Fargate, ALB)
 ├── configs/base.yaml          # project config, validated by src/fakenews/config.py
 ├── data/                      # not in git: raw/ (True.csv, Fake.csv), processed/
 ├── docs/
@@ -158,6 +160,8 @@ Common tasks (defined in `pyproject.toml`, run with [poethepoet](https://poethep
 | `uv run poe smoke` | QLoRA GPU smoke test |
 | `uv run poe notebook` | Open the Phase 0 notebook |
 | `uv run poe serve` | FastAPI service at http://127.0.0.1:8000/docs |
+| `uv run poe docker-build` / `docker-run` | Build and run the CPU serving image |
+| `uv run poe smoke-api` | End-to-end checks against a running API |
 
 ### Serving API
 
@@ -170,15 +174,37 @@ The service loads the model once at startup and exposes:
 | `GET /health` | Liveness, and whether the model is loaded |
 | `GET /metadata` | Model version, calibration, data version, evaluation metrics and intended use |
 
-Settings come from environment variables (`src/fakenews/api/settings.py`). To serve the merged model on CPU, as in [decision 001](docs/decisions/001-serving-model.md):
+Settings come from environment variables (`src/fakenews/api/settings.py`). To serve the merged model on CPU, as in [decision 003](docs/decisions/003-serve-0.5b-on-fargate.md):
 
 ```bash
-FAKENEWS_MODEL_SOURCE=outputs/merged/v4 FAKENEWS_DEVICE=cpu FAKENEWS_TORCH_THREADS=2 uv run poe serve
+FAKENEWS_MODEL_SOURCE=outputs/merged/v3 FAKENEWS_DEVICE=cpu FAKENEWS_TORCH_THREADS=2 uv run poe serve
 curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
      -d '{"text": "Senate passes bipartisan infrastructure bill after weeks of talks"}'
 ```
 
-The default source is `models:/fakenews-classifier@champion` (the 4-bit adapter, which needs a GPU). On 2 CPU threads a single headline takes about 280 ms end to end. Invalid input (empty after cleaning, over 1,000 characters, too many titles) returns 422 with a readable `detail`. The score measures resemblance to ISOT-style fake headlines; it is not a fact check.
+The default source is `models:/fakenews-classifier@champion` (the 4-bit adapter, which needs a GPU). On 2 laptop CPU threads a single headline takes about 280 ms end to end with v4 and about 100 ms with v3. Invalid input (empty after cleaning, over 1,000 characters, too many titles) returns 422 with a readable `detail`. The score measures resemblance to ISOT-style fake headlines; it is not a fact check.
+
+### Docker
+
+The `Dockerfile` builds a CPU serving image with the merged v3 model (Qwen2.5-0.5B) baked in (`outputs/merged/v3`, produced by `uv run poe merge`; pass `--build-arg MODEL_DIR=outputs/merged/v4` for the 1.5B model). It installs only the locked `serve` dependency group (CPU torch 2.11, transformers, FastAPI), not CUDA, peft, bitsandbytes, MLflow or scikit-learn. It runs as a non-root user and has a health check on `/health`.
+
+```bash
+uv run poe docker-build        # docker build -t fakenews-api:dev .
+uv run poe docker-run          # serves on http://127.0.0.1:8000
+uv run poe smoke-api           # end-to-end checks + latency against a running server
+```
+
+On Fargate (2 vCPU), the served v3 model takes p50 370 / p95 471 ms per headline; v4 took ~1.3 s there, which is why v3 is served ([decision 003](docs/decisions/003-serve-0.5b-on-fargate.md)). Measured locally for the v4 image with the limits of the target host (`--cpus 2 --memory 16g`): model load 6.1 s, `/predict` p50 278 ms / p95 389 ms over 20 calls, 7.3 GB RAM, clean shutdown on SIGTERM in about 1 s. The image holds 2.9 GB of weights and a 1.2 GB Python environment. CI builds the dependency stage on every push and checks that it contains CPU torch and no training packages.
+
+### AWS demo (on demand)
+
+The image runs on ECS Fargate behind an Application Load Balancer, defined in Terraform under [`infra/`](infra/README.md). The stack is created only for demos: about $0.17/hour while it is up, about $0.40/month otherwise. A $5/month budget alarm and a 3-hour self-destruct timer cap the cost. Rationale and numbers: [decision 002](docs/decisions/002-aws-on-demand-deployment.md).
+
+```bash
+uv run poe aws-demo push    # build, tag v3-<git sha>, push to ECR
+uv run poe aws-demo up      # terraform apply, wait for healthy, smoke test
+uv run poe aws-demo down    # terraform destroy
+```
 
 The original notebook is at `notebooks/archive/00_original_frozen_bert.ipynb`.
 

@@ -46,62 +46,10 @@ from fakenews.data.shortcuts import neutralize
 from fakenews.evaluation.calibration import sigmoid
 from fakenews.evaluation.metrics import classification_metrics
 from fakenews.evaluation.protocol import FloatArray
-
-
-def _has_cuda() -> bool:
-    """A usable GPU. On Windows is_available() can be True with no visible device."""
-    return bool(torch.cuda.is_available() and torch.cuda.device_count() > 0)
-
-
-def _device() -> torch.device:
-    return torch.device("cuda" if _has_cuda() else "cpu")
-
-
-def _compute_dtype() -> torch.dtype:
-    if _has_cuda():
-        return torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
-    return torch.float32
-
-
-def score_logits(
-    model: Any,
-    tokenizer: PreTrainedTokenizerBase,
-    texts: Sequence[str],
-    *,
-    max_length: int,
-    batch_size: int,
-    device: torch.device,
-    dtype: torch.dtype,
-) -> FloatArray:
-    """Log-odds of "fake" (logit[fake] - logit[true]) per text, in input order.
-
-    Shared by training-time evaluation and the serving Predictor, so both score identically.
-    sigmoid(log-odds) equals softmax(logits)[fake]; temperature scaling divides the log-odds.
-    """
-    model.eval()
-    texts = list(texts)
-    order = np.argsort([len(t) for t in texts])  # similar lengths per batch = less padding
-    out = np.empty(len(texts), dtype=np.float64)
-    with torch.no_grad():
-        for begin in range(0, len(texts), batch_size):
-            idx = order[begin : begin + batch_size]
-            batch = tokenizer(
-                [texts[i] for i in idx],
-                padding=True,
-                truncation=True,
-                max_length=max_length,
-                return_tensors="pt",
-            )
-            inputs = {k: v.to(device) for k, v in batch.items()}
-            with torch.autocast(device.type, dtype=dtype, enabled=device.type == "cuda"):
-                logits = model(**inputs).logits.float()
-            out[idx] = (logits[:, 1] - logits[:, 0]).cpu().numpy()
-    return out
-
-
-def token_counts(tokenizer: PreTrainedTokenizerBase, texts: Sequence[str]) -> list[int]:
-    """Untruncated token count per text (to flag inputs longer than max_length)."""
-    return [len(ids) for ids in tokenizer(list(texts), truncation=False)["input_ids"]]
+from fakenews.inference.hf import compute_dtype as _compute_dtype
+from fakenews.inference.hf import default_device as _device
+from fakenews.inference.hf import has_cuda as _has_cuda
+from fakenews.inference.hf import score_logits
 
 
 class QLoRAClassifier:
