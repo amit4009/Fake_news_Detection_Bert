@@ -96,7 +96,7 @@ The sample predictions correctly identified the first two examples as fake and t
 
 ## Web Application
 
-The original Flask demo is kept in `legacy/flask_app/` for reference. It will be replaced by a FastAPI service.
+The original Flask demo is kept in `legacy/flask_app/` for reference. It has been replaced by a FastAPI service (see [Serving API](#serving-api)).
 ![Flask web app](docs/images/web_app.png)
 
 ## Business Impact
@@ -157,6 +157,28 @@ Common tasks (defined in `pyproject.toml`, run with [poethepoet](https://poethep
 | `uv run poe format` | Auto-format the code |
 | `uv run poe smoke` | QLoRA GPU smoke test |
 | `uv run poe notebook` | Open the Phase 0 notebook |
+| `uv run poe serve` | FastAPI service at http://127.0.0.1:8000/docs |
+
+### Serving API
+
+The service loads the model once at startup and exposes:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `POST /predict` | `{"text": "..."}` returns `label`, calibrated `p_fake`, `truncated`, `model_version`, `latency_ms` |
+| `POST /predict/batch` | `{"texts": [...]}`, up to 16 titles, results in input order |
+| `GET /health` | Liveness, and whether the model is loaded |
+| `GET /metadata` | Model version, calibration, data version, evaluation metrics and intended use |
+
+Settings come from environment variables (`src/fakenews/api/settings.py`). To serve the merged model on CPU, as in [decision 001](docs/decisions/001-serving-model.md):
+
+```bash
+FAKENEWS_MODEL_SOURCE=outputs/merged/v4 FAKENEWS_DEVICE=cpu FAKENEWS_TORCH_THREADS=2 uv run poe serve
+curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
+     -d '{"text": "Senate passes bipartisan infrastructure bill after weeks of talks"}'
+```
+
+The default source is `models:/fakenews-classifier@champion` (the 4-bit adapter, which needs a GPU). On 2 CPU threads a single headline takes about 280 ms end to end. Invalid input (empty after cleaning, over 1,000 characters, too many titles) returns 422 with a readable `detail`. The score measures resemblance to ISOT-style fake headlines; it is not a fact check.
 
 The original notebook is at `notebooks/archive/00_original_frozen_bert.ipynb`.
 
