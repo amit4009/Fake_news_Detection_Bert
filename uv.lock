@@ -733,6 +733,7 @@ version = "0.1.0"
 source = { editable = "." }
 default-groups = ["dev", "train"]
 dependencies = [
+    { name = "matplotlib" },
     { name = "mlflow" },
     { name = "numpy" },
     { name = "pandas" },
@@ -745,7 +746,6 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "jupyter" },
-    { name = "matplotlib" },
     { name = "mypy" },
     { name = "pandas-stubs" },
     { name = "poethepoet" },
@@ -768,6 +768,7 @@ train = [
 
 [package.metadata]
 requires-dist = [
+    { name = "matplotlib", specifier = ">=3.8" },
     { name = "mlflow", specifier = ">=2.16" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "pandas", specifier = ">=2.2" },
@@ -780,7 +781,6 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "jupyter", specifier = ">=1.0" },
-    { name = "matplotlib", specifier = ">=3.8" },
     { name = "mypy", specifier = ">=1.11" },
     { name = "pandas-stubs", specifier = ">=2.2" },
     { name = "poethepoet", specifier = ">=0.29" },

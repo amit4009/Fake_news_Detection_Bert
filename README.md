@@ -150,6 +150,7 @@ Common tasks (defined in `pyproject.toml`, run with [poethepoet](https://poethep
 | Command | What it does |
 | --- | --- |
 | `uv run poe data` | Build, validate and log all datasets; writes `reports/data_card.md` |
+| `uv run poe baselines` | Train and evaluate all baselines; regenerates [`reports/leaderboard.md`](reports/leaderboard.md) |
 | `uv run poe mlflow` | MLflow UI at http://127.0.0.1:5000 (runs, metrics, data versions) |
 | `uv run poe check` | Everything CI runs: lint, format check, type-check, tests |
 | `uv run poe test` | Tests with coverage |

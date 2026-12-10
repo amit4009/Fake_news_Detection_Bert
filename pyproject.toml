@@ -12,6 +12,7 @@ dependencies = [
     "pydantic>=2.7",
     "mlflow>=2.16",
     "pyarrow>=16",
+    "matplotlib>=3.8",
 ]
 
 [dependency-groups]
@@ -36,7 +37,6 @@ dev = [
     "pre-commit>=3.8",
     "poethepoet>=0.29",
     "jupyter>=1.0",
-    "matplotlib>=3.8",
 ]
 
 [tool.uv]
@@ -70,6 +70,7 @@ smoke = { cmd = "python scripts/gpu_smoke_test.py", help = "QLoRA GPU smoke test
 notebook = { cmd = "jupyter lab notebooks/01_eda_and_baselines.ipynb", help = "Open the Phase 0 notebook" }
 mlflow = { cmd = "mlflow ui --backend-store-uri sqlite:///mlruns/mlflow.db --host 127.0.0.1 --port 5000", help = "MLflow UI at http://127.0.0.1:5000" }
 data = { cmd = "python -m fakenews.data.build --config configs/base.yaml", help = "Build, validate and log all datasets" }
+baselines = { cmd = "python -m fakenews.baselines.run --config configs/base.yaml", help = "Train and evaluate all baselines; regenerate reports/leaderboard.md" }
 backfill-phase0 = { cmd = "python scripts/backfill_phase0.py", help = "Log the Phase 0 results to MLflow" }
 
 # ---------------------------------------------------------------- ruff
