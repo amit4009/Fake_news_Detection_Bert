@@ -1,0 +1,60 @@
+# Local monitoring stack: the API with its prediction log, Prometheus and Grafana.
+#
+#   uv run poe docker-build        # image fakenews-api:dev (model baked in)
+#   uv run poe monitoring-up       # this file
+#   uv run poe replay --source test --n 0 --batch 1 --rps 3 --minutes 10
+#
+#   API         http://127.0.0.1:8000/docs
+#   Prometheus  http://127.0.0.1:9090/alerts
+#   Grafana     http://127.0.0.1:3000  (dashboard "Fake news API", anonymous view)
+#
+# Everything binds to 127.0.0.1 only. See docs/runbook.md. After editing the dashboard JSON,
+# `docker compose -f deploy/docker-compose.yml restart grafana` (Windows bind mounts do not
+# report file changes, so Grafana does not reload it by itself).
+name: fakenews-monitoring
+
+services:
+  api:
+    image: fakenews-api:dev
+    ports: ["127.0.0.1:8000:8000"]
+    environment:
+      FAKENEWS_PREDICTION_DB: /home/app/data/predictions.db
+      # Replayed titles are public datasets, so the demo stores raw text for the text drift
+      # checks. A real deployment would leave this off unless its privacy policy allowed it.
+      FAKENEWS_LOG_RAW_TEXT: "1"
+    volumes:
+      - predictions:/home/app/data
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus:/prometheus
+    depends_on: [api]
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana-oss:13.0.2
+    ports: ["127.0.0.1:3000:3000"]
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/fakenews.json
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana:/var/lib/grafana
+    depends_on: [prometheus]
+    restart: unless-stopped
+
+volumes:
+  predictions:   # the SQLite prediction log; `poe monitoring-down` keeps it
+  prometheus:
+  grafana:

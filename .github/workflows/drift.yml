@@ -1,0 +1,75 @@
+name: Drift report
+
+# Weekly drift check on committed samples of replayed prediction logs (reports/drift/samples).
+# The demo API is not always on (docs/decisions/002), so this proves the reporting and alerting
+# path rather than watching live traffic: the scheduled run uses the in-domain sample and should
+# stay quiet; run it by hand with "current_ood" to see a simulated drift open an issue.
+on:
+  schedule:
+    - cron: "0 6 * * 1"   # Mondays 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      current:
+        description: Current window to compare with the reference
+        type: choice
+        options: [current_indomain, current_ood]
+        default: current_indomain
+
+permissions:
+  contents: read
+  issues: write
+
+env:
+  UV_NO_SYNC: "1"
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install Python 3.12
+        run: uv python install 3.12
+
+      - name: Install dependencies
+        run: uv sync --locked --no-group train
+
+      - name: Drift report
+        env:
+          CURRENT: ${{ inputs.current || 'current_indomain' }}
+        run: |
+          uv run --no-sync python scripts/drift_report.py run \
+            --reference reports/drift/samples/reference.parquet \
+            --current "reports/drift/samples/$CURRENT.parquet" \
+            --name weekly --no-mlflow
+          echo "drifted=$(jq -r .drifted reports/drift/weekly/drift.json)" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drift-report
+          path: reports/drift/weekly/
+
+      # One open issue at a time: later drifted runs comment on it instead of opening more.
+      - name: Open or update the drift issue
+        if: env.drifted == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh label create drift --color D93F0B --description "Data drift detected" --force
+          body="$(cat reports/drift/weekly/summary.md)
+
+          Report files (incl. the Evidently HTML): $RUN_URL
+          What to do: docs/runbook.md, section \"Drift\"."
+          existing=$(gh issue list --label drift --state open --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh issue comment "$existing" --body "$body"
+          else
+            gh issue create --title "Drift detected in weekly report" --label drift --body "$body"
+          fi

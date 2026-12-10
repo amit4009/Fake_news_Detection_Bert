@@ -7,6 +7,8 @@ FAKENEWS_MODEL_SOURCE      models:/fakenews-classifier@champion     registry URI
 FAKENEWS_DEVICE            auto                                     auto, cpu or cuda
 FAKENEWS_TORCH_THREADS     (torch default)                          CPU threads for inference
 FAKENEWS_MAX_BATCH         16                                       titles per /predict/batch call
+FAKENEWS_PREDICTION_DB     (off)                                    SQLite prediction/feedback log
+FAKENEWS_LOG_RAW_TEXT      false                                    store titles, not only hashes
 =========================  =======================================  ================================
 
 The CPU deployment serves the merged weights folder (``outputs/merged/v3``, see
@@ -33,6 +35,9 @@ class ServingSettings(BaseModel):
     torch_threads: int | None = Field(default=None, ge=1)
     # CPU scores ~3 titles/s on 2 threads (reports/benchmark.md), so 16 titles is ~5 s.
     max_batch: int = Field(default=16, ge=1, le=256)
+    # Prediction log (Phase 8). Off unless a path is set; raw titles only when opted in.
+    prediction_db: str | None = None
+    log_raw_text: bool = False
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> ServingSettings:

@@ -35,3 +35,7 @@ mlruns/
 *.tfstate.*
 *.tfvars
 *.tfplan
+
+# Drift reports: the Evidently HTML (~4 MB) lives in MLflow and the CI artifact, not git
+reports/drift/*/evidently.html
+reports/drift/weekly/

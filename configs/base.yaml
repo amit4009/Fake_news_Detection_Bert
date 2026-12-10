@@ -27,3 +27,13 @@ tracking:
   db_path: mlruns/mlflow.db          # MLflow runs (SQLite); browse with: uv run poe mlflow
   artifact_root: mlruns/artifacts    # plots, reports, adapters
   registered_model: fakenews-classifier
+
+monitoring:                # drift report (uv run poe drift); see docs/decisions/004-monitoring.md
+  thresholds:
+    psi: 0.2               # population stability index; > 0.2 is a significant shift
+    fake_share_delta: 0.15 # predicted "fake" share moved more than 15 points
+    domain_auc: 0.75       # a classifier can tell current titles from reference titles
+    oov_rate_delta: 0.10   # 10 more points of words never seen in the reference window
+  psi_bins: 10
+  min_window: 200
+  domain_cv_folds: 5

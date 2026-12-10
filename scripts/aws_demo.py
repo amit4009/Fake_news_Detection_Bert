@@ -2,6 +2,7 @@
 
     uv run poe aws-demo push      # build, tag as v<model>-<git sha>, push to ECR
     uv run poe aws-demo up        # terraform apply (asks to confirm), then the smoke test
+    uv run poe aws-demo up --tag v3-ac0710b   # deploy an older image (rollback)
     uv run poe aws-demo status    # URL, running tasks, auto-shutdown time
     uv run poe aws-demo down      # terraform destroy (asks to confirm)
 
@@ -119,6 +120,9 @@ def main() -> None:
     parser.add_argument("command", choices=["push", "up", "status", "down"])
     parser.add_argument("--yes", action="store_true", help="skip Terraform's confirmation prompt")
     parser.add_argument("--hours", type=int, default=3, help="auto-shutdown after this many hours")
+    parser.add_argument(
+        "--tag", help="up: deploy this image tag instead of the newest (rollback, e.g. v3-8506cf9)"
+    )
     args = parser.parse_args()
     region, repo_url, bucket = bootstrap()
     approve = ["-auto-approve"] if args.yes else []
@@ -129,7 +133,7 @@ def main() -> None:
 
     init_demo(region, bucket)
     if args.command == "up":
-        image = latest_image(region, repo_url)
+        image = f"{repo_url}:{args.tag}" if args.tag else latest_image(region, repo_url)
         run(
             ["terraform", f"-chdir={DEMO}", "apply", f"-var=image={image}",
              f"-var=region={region}", f"-var=auto_shutdown_hours={args.hours}", *approve]

@@ -113,14 +113,18 @@ Python, Pandas, NumPy, PyTorch, Hugging Face Transformers, BERT, Scikit-learn, M
 
 ```text
 Fake_news_Detection_Bert/
-├── .github/workflows/ci.yml   # lint, type-check, test, and build the serving image's dependencies
+├── .github/workflows/
+│   ├── ci.yml                 # lint, type-check, test, and build the serving image's dependencies
+│   └── drift.yml              # weekly drift report on committed samples; opens a `drift` issue
+├── deploy/                    # local monitoring stack: docker compose, Prometheus rules, Grafana dashboard
 ├── Dockerfile                 # CPU serving image (merged v4 + FastAPI)
 ├── infra/                     # Terraform: bootstrap (ECR, state, budget) + on-demand demo (ECS Fargate, ALB)
 ├── configs/base.yaml          # project config, validated by src/fakenews/config.py
 ├── data/                      # not in git: raw/ (True.csv, Fake.csv), processed/
 ├── docs/
 │   ├── images/                # README images
-│   └── decisions/             # design decision records
+│   ├── decisions/             # design decision records
+│   └── runbook.md             # alerts, rollback, retraining
 ├── legacy/                    # original Flask app, requirements.txt, myvenv.yml
 ├── notebooks/
 │   ├── 01_eda_and_baselines.ipynb   # Phase 0: leak-free split, shortcut probes, baselines
@@ -162,6 +166,9 @@ Common tasks (defined in `pyproject.toml`, run with [poethepoet](https://poethep
 | `uv run poe serve` | FastAPI service at http://127.0.0.1:8000/docs |
 | `uv run poe docker-build` / `docker-run` | Build and run the CPU serving image |
 | `uv run poe smoke-api` | End-to-end checks against a running API |
+| `uv run poe monitoring-up` / `monitoring-down` | Local API + Prometheus + Grafana stack |
+| `uv run poe replay` | Replay held-out or out-of-domain headlines through a running API |
+| `uv run poe drift run` | Drift report: reference vs current window, logged to MLflow |
 
 ### Serving API
 
@@ -169,10 +176,12 @@ The service loads the model once at startup and exposes:
 
 | Endpoint | Purpose |
 | --- | --- |
-| `POST /predict` | `{"text": "..."}` returns `label`, calibrated `p_fake`, `truncated`, `model_version`, `latency_ms` |
+| `POST /predict` | `{"text": "..."}` returns `prediction_id`, `label`, calibrated `p_fake`, `truncated`, `model_version`, `latency_ms` |
 | `POST /predict/batch` | `{"texts": [...]}`, up to 16 titles, results in input order |
+| `POST /feedback` | `{"prediction_id": "...", "label": "fake" or "true"}`: the correct label for a served prediction |
 | `GET /health` | Liveness, and whether the model is loaded |
 | `GET /metadata` | Model version, calibration, data version, evaluation metrics and intended use |
+| `GET /metrics` | Prometheus metrics: HTTP traffic and latency, predictions by label, P(fake) histogram, model latency, errors, feedback |
 
 Settings come from environment variables (`src/fakenews/api/settings.py`). To serve the merged model on CPU, as in [decision 003](docs/decisions/003-serve-0.5b-on-fargate.md):
 
@@ -206,6 +215,33 @@ uv run poe aws-demo up      # terraform apply, wait for healthy, smoke test
 uv run poe aws-demo down    # terraform destroy
 ```
 
+### Monitoring
+
+The API exposes Prometheus metrics and, when `FAKENEWS_PREDICTION_DB` is set, logs every prediction to SQLite: id, model version, P(fake), label, title length and style features, and a SHA-256 of the title (raw text only with `FAKENEWS_LOG_RAW_TEXT=1`). The demo has no real users, so traffic is replayed from held-out and out-of-domain data ([decision 004](docs/decisions/004-monitoring.md)).
+
+```bash
+uv run poe docker-build && uv run poe monitoring-up      # API, Prometheus :9090, Grafana :3000
+uv run poe replay --source val --n 1000                  # reference window
+uv run poe replay --source politifact --n 900            # out-of-domain: simulated drift
+uv run poe monitoring-snapshot                           # copy the prediction log out
+uv run poe drift run --db outputs/monitoring/predictions.db \
+    --reference-tag replay:val --current-tag replay:politifact --name politifact
+```
+
+The drift report compares a window with the reference on length, word count, uppercase share and P(fake) (PSI), the predicted fake share, the out-of-vocabulary rate and a domain classifier, and adds an [Evidently](https://www.evidentlyai.com/) HTML report. Results on replayed traffic:
+
+| Current window vs. 1,000 validation titles | Verdict | Domain AUC | Predicted fake share | Accuracy (feedback) |
+| --- | --- | ---: | ---: | ---: |
+| Test (in-domain) | no drift | 0.51 | 45% → 47% | 1.00 |
+| PolitiFact | drift, 6 of 7 checks | 0.87 | 45% → 69% | 0.64 |
+| GossipCop | drift, 5 of 7 checks | 0.98 | 45% → 86% | 0.29 |
+
+![Grafana dashboard during a load test](docs/images/grafana_dashboard.png)
+
+*Local Grafana during a 6-minute load test at 3 requests/s: in-domain test titles, then PolitiFact titles from about 05:55. The confidence heatmap shows the switch: scores spread from 0 and 1 into the middle, and live accuracy from feedback drops. The request-latency lines before 05:55 still include requests from before a histogram-bucket fix (5-minute window); afterwards p95 is about 0.19 s, and client-measured p95 is 0.13 s.*
+
+Alert rules (p95 latency, 5xx rate, fake-share shift, API down, logging failures) are in [`deploy/prometheus/alerts.yml`](deploy/prometheus/alerts.yml), and what to do for each is in the [runbook](docs/runbook.md). A weekly GitHub Action runs the drift report on committed samples and opens a `drift` issue when it finds drift.
+
 The original notebook is at `notebooks/archive/00_original_frozen_bert.ipynb`.
 
 ## Limitations
@@ -225,5 +261,4 @@ The original notebook is at `notebooks/archive/00_original_frozen_bert.ipynb`.
 * Add confusion matrix visualization
 * Compare BERT with DistilBERT and RoBERTa
 * Add SHAP or attention-based interpretability analysis
-* Add model monitoring for topic drift and emerging misinformation patterns
 * Improve the Flask app with cleaner UI and API endpoint examples
