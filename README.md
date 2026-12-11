@@ -72,6 +72,12 @@ Fargate host against a 500 ms budget; the 0.5B takes p50 370 / p95 471 ms there,
 macro F1 less ([decision 003](docs/decisions/003-serve-0.5b-on-fargate.md),
 [benchmark](reports/benchmark.md)).
 
+Under load, one replica serves about 9 titles/s in a 2-CPU container on the laptop, at any
+concurrency: one model call runs at a time, so p95 grows from 154 ms with 1 user to 1.27 s with 10
+([load test](reports/load_test.md)). Batches of 16 raise that only to 10.3 titles/s
+([batch load test](reports/load_test_batch.md)), because the 2 CPUs are already saturated; more
+throughput needs more replicas.
+
 ## How it works
 
 ```mermaid
@@ -197,14 +203,18 @@ dataset into `data/raw/`; the FakeNewsNet files are downloaded by `uv run poe da
 | `uv run poe train --config configs/qlora_qwen_small.yaml` | QLoRA fine-tune, evaluate and register (`--pilot` for a quick check) |
 | `uv run poe release package --version 3` / `poe merge` | Calibrate a registered model; merge its adapter for CPU serving |
 | `uv run poe benchmark` | Latency, throughput and memory per format and device |
+| `uv run poe load-test` | Closed-loop load test of a running API at 1, 2, 5, 10 users; writes `reports/load_test.md` |
 | `uv run poe serve` | API at http://127.0.0.1:8000 (model from `FAKENEWS_MODEL_SOURCE`) |
 | `uv run poe docker-build` / `monitoring-up` / `monitoring-down` | Image from the local model; local monitoring stack |
 | `uv run poe replay` / `monitoring-snapshot` / `drift run` | Replay traffic, copy the prediction log, drift report |
 | `uv run poe mlflow` | MLflow UI at http://127.0.0.1:5000 |
 | `uv run poe check` | Everything CI runs: lint, format check, type-check, tests |
 
-CI runs ruff, mypy (strict) and 175 tests (a few that need torch are skipped), builds the serving image's
-dependency stage, and checks the Terraform.
+CI runs ruff, mypy (strict) and 179 tests (a few that need torch are skipped), builds the serving
+image without the model and scans it with Trivy (failing on any HIGH or CRITICAL vulnerability that
+has a fix), and checks the Terraform. It also runs weekly, so a newly published fix fails the build
+even without a push. Dependabot opens weekly PRs for Python packages, GitHub Actions, the base image
+and the Terraform providers.
 
 ## Project structure
 
@@ -213,10 +223,10 @@ dependency stage, and checks the Terraform.
 │                          #   inference, api, monitoring, tracking
 ├── tests/                 # pytest; HTTP layer tested with a fake model, no torch needed
 ├── configs/               # base.yaml + QLoRA configs, validated by Pydantic
-├── scripts/               # replay, drift report, benchmark, merge, AWS demo, smoke tests
+├── scripts/               # replay, load test, drift report, benchmark, merge, AWS demo, smoke tests
 ├── deploy/                # docker compose, Prometheus rules, Grafana dashboard
 ├── infra/                 # Terraform: bootstrap (ECR, state, budget) and demo (Fargate, ALB)
-├── reports/               # leaderboard, data card, benchmark, drift reports
+├── reports/               # leaderboard, data card, benchmark, load test, drift reports
 ├── docs/                  # architecture, runbook, decision records, write-up
 ├── notebooks/             # Phase 0 notebook; the original one in archive/
 ├── legacy/                # the original Flask app
@@ -231,7 +241,10 @@ dependency stage, and checks the Terraform.
   sources need new labelled data, not a threshold change ([runbook](docs/runbook.md#when-to-retrain)).
 - **Titles only**, English only, 64 tokens.
 - **The demo's traffic is replayed**, not real; the drift thresholds have not met real users.
-- **CPU latency** leaves little headroom on 2 vCPU (p95 471 ms against a 500 ms budget).
+- **CPU latency** leaves little headroom on 2 vCPU (p95 471 ms against a 500 ms budget), and one
+  replica keeps p95 under 500 ms only up to about 2 concurrent users locally
+  ([load test](reports/load_test.md)); on Fargate, where each title is ~3.4x slower, that is
+  likely only 1 (not load-tested there).
 
 ## Write-up
 

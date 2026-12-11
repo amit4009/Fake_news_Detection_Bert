@@ -45,7 +45,10 @@ p95 of single-title `/predict` calls is above 1 s for 5 minutes. Expected p95 fo
 
 1. Dashboard, "Model latency per request": if model time is also high, the CPU is the bottleneck.
    If only request latency is high, requests are queueing for the model lock: traffic is above
-   what one replica serves (on Fargate about 2.7 titles/s with v3, since each takes ~370 ms).
+   what one replica serves (on Fargate about 2.7 titles/s with v3, since each takes ~370 ms;
+   in the local 2-CPU container about 9 titles/s whatever the concurrency, see
+   [reports/load_test.md](../reports/load_test.md)). Batching barely helps on 2 CPUs (10.3
+   titles/s with batches of 16), so the fix is more replicas.
 2. Check that the container has its 2 CPUs and that `FAKENEWS_TORCH_THREADS` matches them.
 3. Fixes, in order: add replicas behind the load balancer; move bulk scoring to an offline batch
    job; serve a smaller model.

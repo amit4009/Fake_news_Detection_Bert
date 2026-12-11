@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Weekly, so a newly published vulnerability fails CI even when nothing was pushed.
+  schedule:
+    - cron: "0 5 * * 1"
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -48,26 +51,45 @@ jobs:
         run: uv run --no-sync poe test
 
   image:
-    name: Serving image (without model)
+    name: Serving image (without model) + vulnerability scan
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
 
-      # Only the "build" stage: it installs the locked serving dependencies (CPU torch) and the
-      # package. The runtime stage needs the 3 GB model, which isn't in git.
-      - name: Build dependency stage
-        run: docker build --target build -t fakenews-build .
+      # The full runtime image with an empty model folder: the 1 GB model isn't in git, and
+      # everything else (OS packages, CPU torch, the package) is exactly what gets deployed.
+      - name: Build runtime image
+        run: |
+          mkdir -p outputs/merged/empty
+          docker build --build-arg MODEL_DIR=outputs/merged/empty -t fakenews-api:ci .
 
       - name: Check the serving environment
         run: |
-          docker run --rm fakenews-build /opt/venv/bin/python -c "
+          docker run --rm --entrypoint python fakenews-api:ci -c "
           import importlib.util, torch, fakenews.api.app, fakenews.inference.loading
           assert torch.version.cuda is None, 'serving image must use CPU torch'
           missing = [m for m in ('peft', 'bitsandbytes', 'mlflow', 'sklearn') if importlib.util.find_spec(m)]
           assert not missing, f'training-only packages in the image: {missing}'
           print('torch', torch.__version__, 'OK')
           "
+
+      # Fails on any HIGH or CRITICAL vulnerability that has a fix (OS or Python packages).
+      # Unfixed ones are listed in the second step but cannot be acted on, so they don't fail.
+      - name: Scan image with Trivy (fail on fixable HIGH/CRITICAL)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache \
+            aquasec/trivy:0.69.1 \
+            image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 \
+            --no-progress fakenews-api:ci
+
+      - name: Report unfixed HIGH/CRITICAL vulnerabilities
+        if: always()
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache \
+            aquasec/trivy:0.69.1 \
+            image --scanners vuln --severity HIGH,CRITICAL --format table --quiet \
+            --skip-db-update fakenews-api:ci | grep -E "^(Total|fakenews|Python)" || true
 
   terraform:
     name: Terraform format and validate
