@@ -61,6 +61,12 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ---------------------------------------------------------------- runtime
 FROM python:${PYTHON_VERSION}-slim-bookworm AS runtime
 
+# Security fixes Debian has published since the base image was built (CI scans with Trivy and
+# fails on any fixable HIGH or CRITICAL vulnerability).
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
+
 RUN useradd --create-home --uid 1000 app \
     && install -d -o app -g app /home/app/data   # prediction log (FAKENEWS_PREDICTION_DB), off by default
 WORKDIR /home/app

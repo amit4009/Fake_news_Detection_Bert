@@ -1,0 +1,45 @@
+# Weekly dependency-update PRs. Minor and patch updates are grouped into one PR per ecosystem,
+# so CI (tests + the Trivy image scan) checks them together; major updates come one per PR.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      python-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # torch is pinned to the version the models were evaluated with (pyproject.toml):
+      # upgrading it is a deliberate change that needs the parity check re-run.
+      - dependency-name: torch
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    ignore:
+      # Python 3.12 is the project's runtime; a new minor version is a deliberate upgrade.
+      - dependency-name: python
+        update-types: [version-update:semver-minor, version-update:semver-major]
+
+  - package-ecosystem: terraform
+    directories: [/infra/bootstrap, /infra/demo]
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      terraform-providers:
+        patterns: ["*"]

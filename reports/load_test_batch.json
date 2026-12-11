@@ -1,0 +1,40 @@
+{
+  "meta": {
+    "date": "2026-12-11",
+    "url": "http://127.0.0.1:8000",
+    "model_version": "3",
+    "base_model": "Qwen/Qwen2.5-0.5B",
+    "git_commit": "f703e60",
+    "environment": "same container as reports/load_test.md (2 CPUs, 2 torch threads)",
+    "duration_s": 30.0,
+    "warmup_s": 5.0
+  },
+  "results": [
+    {
+      "users": 1,
+      "batch": 16,
+      "duration_s": 31.1,
+      "requests": 20,
+      "errors": 0,
+      "requests_per_s": 0.64,
+      "titles_per_s": 10.29,
+      "p50_ms": 1449.8,
+      "p95_ms": 1964.8,
+      "p99_ms": 2059.2,
+      "max_ms": 2082.8
+    },
+    {
+      "users": 2,
+      "batch": 16,
+      "duration_s": 33.6,
+      "requests": 20,
+      "errors": 0,
+      "requests_per_s": 0.59,
+      "titles_per_s": 9.51,
+      "p50_ms": 3322.9,
+      "p95_ms": 3901.2,
+      "p99_ms": 3980.5,
+      "max_ms": 4000.3
+    }
+  ]
+}

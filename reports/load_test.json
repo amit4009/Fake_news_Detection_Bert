@@ -1,0 +1,66 @@
+{
+  "meta": {
+    "date": "2026-12-11",
+    "url": "http://127.0.0.1:8000",
+    "model_version": "3",
+    "base_model": "Qwen/Qwen2.5-0.5B",
+    "git_commit": "f703e60",
+    "environment": "Docker Desktop on a laptop (Intel Core Ultra 7 255HX), container limited to 2 CPUs and 2 torch threads like the 2-vCPU Fargate task; Fargate measured ~3.4x slower per title (docs/decisions/003)",
+    "duration_s": 60.0,
+    "warmup_s": 5.0
+  },
+  "results": [
+    {
+      "users": 1,
+      "batch": 0,
+      "duration_s": 60.1,
+      "requests": 549,
+      "errors": 0,
+      "requests_per_s": 9.14,
+      "titles_per_s": 9.14,
+      "p50_ms": 103.8,
+      "p95_ms": 154.2,
+      "p99_ms": 179.5,
+      "max_ms": 223.2
+    },
+    {
+      "users": 2,
+      "batch": 0,
+      "duration_s": 60.1,
+      "requests": 555,
+      "errors": 0,
+      "requests_per_s": 9.23,
+      "titles_per_s": 9.23,
+      "p50_ms": 208.3,
+      "p95_ms": 276.7,
+      "p99_ms": 308.9,
+      "max_ms": 340.9
+    },
+    {
+      "users": 5,
+      "batch": 0,
+      "duration_s": 60.4,
+      "requests": 551,
+      "errors": 0,
+      "requests_per_s": 9.12,
+      "titles_per_s": 9.12,
+      "p50_ms": 540.9,
+      "p95_ms": 647.9,
+      "p99_ms": 691.6,
+      "max_ms": 740.5
+    },
+    {
+      "users": 10,
+      "batch": 0,
+      "duration_s": 61.0,
+      "requests": 551,
+      "errors": 0,
+      "requests_per_s": 9.03,
+      "titles_per_s": 9.03,
+      "p50_ms": 1092.1,
+      "p95_ms": 1266.6,
+      "p99_ms": 1317.8,
+      "max_ms": 1335.9
+    }
+  ]
+}
