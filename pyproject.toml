@@ -106,7 +106,7 @@ release = { cmd = "python -m fakenews.inference.release", help = "Package (calib
 merge = { cmd = "python scripts/merge_adapter.py", help = "Merge a release's LoRA adapter into 16-bit weights for CPU serving" }
 benchmark = { cmd = "python scripts/benchmark.py", help = "Latency/throughput/memory benchmark; writes reports/benchmark.md" }
 serve = { cmd = "uvicorn fakenews.api.app:create_app --factory --host 127.0.0.1 --port 8000", help = "FastAPI service at http://127.0.0.1:8000/docs (model from FAKENEWS_MODEL_SOURCE)" }
-docker-build = { cmd = "docker build -t fakenews-api:dev .", help = "Build the CPU serving image (bakes outputs/merged/v3; --build-arg MODEL_DIR=... for another)" }
+docker-build = { cmd = "docker build --build-arg MODEL_FROM=local -t fakenews-api:dev .", help = "Build the CPU serving image from outputs/merged/v3 (--build-arg MODEL_DIR=... for another)" }
 docker-run = { cmd = "docker run --rm --name fakenews-api -p 8000:8000 fakenews-api:dev", help = "Serving image on http://127.0.0.1:8000" }
 smoke-api = { cmd = "python scripts/smoke_api.py", help = "End-to-end checks against a running API (--url for another host)" }
 aws-demo = { cmd = "python scripts/aws_demo.py", help = "On-demand AWS demo: aws-demo push|up|status|down (see infra/README.md)" }

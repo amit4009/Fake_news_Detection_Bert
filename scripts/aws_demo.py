@@ -93,8 +93,8 @@ def push(region: str, repo_url: str) -> None:
     # lifecycle rule ("keep 2 images") counts entries, so it would no longer keep a rollback.
     # Cached layers: quick if nothing changed.
     run(
-        ["docker", "build", "--provenance=false", "--build-arg", f"MODEL_DIR={MODEL_DIR_REL}",
-         "-t", LOCAL_IMAGE, "."]
+        ["docker", "build", "--provenance=false", "--build-arg", "MODEL_FROM=local",
+         "--build-arg", f"MODEL_DIR={MODEL_DIR_REL}", "-t", LOCAL_IMAGE, "."]
     )  # fmt: skip
     password = run(["aws", "ecr", "get-login-password", "--region", region], capture=True)
     registry = repo_url.split("/", 1)[0]

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Fake news headline classifier</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-row">
+      <h1>Fake news headline classifier</h1>
+      <p class="status" id="status" aria-live="polite">
+        <span class="dot" aria-hidden="true"></span><span id="status-text">Connecting…</span>
+      </p>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <p class="scope" id="scope">
+      Scores how much an English news headline resembles the fake-news headlines of the ISOT
+      dataset (US politics and world news, 2016–2017). <strong>It is not a fact checker.</strong>
+    </p>
+
+    <form id="form" class="card" novalidate>
+      <label for="text" class="label">Headline</label>
+      <textarea id="text" name="text" rows="3" maxlength="1000" required
+        placeholder="Paste a news headline…" aria-describedby="hint count"></textarea>
+      <div class="row">
+        <span id="hint" class="muted">Ctrl + Enter to classify</span>
+        <span id="count" class="muted" aria-live="off"></span>
+      </div>
+      <div class="row">
+        <div class="examples" role="group" aria-label="Example headlines" id="examples"></div>
+        <button type="submit" id="submit" class="primary">Classify</button>
+      </div>
+      <p id="error" class="error" role="alert" hidden></p>
+    </form>
+
+    <section id="result" class="card result" aria-live="polite" hidden>
+      <div class="verdict">
+        <span id="label" class="badge"></span>
+        <span id="verdict-text" class="verdict-text"></span>
+      </div>
+      <div class="meter" aria-hidden="true">
+        <div class="meter-fill" id="meter-fill"></div>
+        <div class="meter-threshold" id="meter-threshold" title="Decision threshold"></div>
+      </div>
+      <div class="meter-scale muted" aria-hidden="true">
+        <span>0 · resembles true</span><span>resembles fake · 1</span>
+      </div>
+      <p id="truncated" class="warn" hidden>
+        This headline is longer than the model reads; only its start was scored.
+      </p>
+      <dl class="facts">
+        <div><dt>p_fake</dt><dd id="p-fake"></dd></div>
+        <div><dt>Model</dt><dd id="model"></dd></div>
+        <div><dt>Latency</dt><dd id="latency"></dd></div>
+        <div><dt>Prediction id</dt><dd id="pid" class="mono"></dd></div>
+      </dl>
+      <div id="feedback" class="feedback" hidden>
+        <span>Was this right?</span>
+        <button type="button" id="fb-yes">Yes</button>
+        <button type="button" id="fb-no">No</button>
+        <span id="fb-status" class="muted" aria-live="polite"></span>
+      </div>
+    </section>
+
+    <section id="history-section" class="history" hidden>
+      <h2>This session</h2>
+      <ol id="history"></ol>
+    </section>
+  </main>
+
+  <footer class="wrap foot muted">
+    Qwen2.5 fine-tuned with QLoRA ·
+    <a href="/docs">API docs</a> · <a href="/metadata">Model metadata</a> ·
+    <a href="https://github.com/amit4009/fake-news-detection-qlora">Source</a>
+  </footer>
+</body>
+</html>
