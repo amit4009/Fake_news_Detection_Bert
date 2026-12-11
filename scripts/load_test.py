@@ -209,8 +209,9 @@ async def main_async(args: argparse.Namespace) -> None:
     out.with_suffix(".json").write_text(
         json.dumps({"meta": meta, "results": [asdict(r) for r in results]}, indent=2) + "\n",
         encoding="utf-8",
+        newline="\n",
     )
-    out.with_suffix(".md").write_text(to_markdown(meta, results), encoding="utf-8")
+    out.with_suffix(".md").write_text(to_markdown(meta, results), encoding="utf-8", newline="\n")
     print(f"wrote {out.with_suffix('.md')} and {out.with_suffix('.json')}")
 
 
