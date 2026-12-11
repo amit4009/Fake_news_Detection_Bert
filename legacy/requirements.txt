@@ -21,7 +21,7 @@ pillow==10.4.0
 python-dateutil==2.9.0.post0
 pytz==2024.1
 PyYAML==6.0.1
-regex==2024.5.15
+regex==2026.12.6
 requests==2.32.3
 safetensors==0.4.3
 scikit-learn==1.2.2
