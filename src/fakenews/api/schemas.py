@@ -91,6 +91,7 @@ class MetadataResponse(BaseModel):
     metrics: dict[str, dict[str, float]]
     max_batch: int
     max_chars: int
+    feedback_enabled: bool = Field(description="POST /feedback is available (prediction log on)")
     intended_use: str
 
 

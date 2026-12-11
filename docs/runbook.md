@@ -7,6 +7,7 @@ thresholds: [decision 004](decisions/004-monitoring.md).
 
 | What | Local stack (`uv run poe monitoring-up`) | AWS demo (`uv run poe aws-demo up`) |
 |---|---|---|
+| Web UI | http://127.0.0.1:8000 | `<alb url>/` |
 | API docs | http://127.0.0.1:8000/docs | `<alb url>/docs` |
 | Metrics | http://127.0.0.1:8000/metrics | `<alb url>/metrics` (not scraped) |
 | Alerts | http://127.0.0.1:9090/alerts | none (no Prometheus on AWS) |

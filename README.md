@@ -1,264 +1,244 @@
-# Fake News Detection with BERT
+# Fake news headline classification: from a shortcut-learning notebook to a monitored LLM service
 
-[![CI](https://github.com/amit4009/Fake_news_Detection_Bert/actions/workflows/ci.yml/badge.svg)](https://github.com/amit4009/Fake_news_Detection_Bert/actions/workflows/ci.yml)
+[![CI](https://github.com/amit4009/fake-news-detection-qlora/actions/workflows/ci.yml/badge.svg)](https://github.com/amit4009/fake-news-detection-qlora/actions/workflows/ci.yml)
+[![Drift report](https://github.com/amit4009/fake-news-detection-qlora/actions/workflows/drift.yml/badge.svg)](https://github.com/amit4009/fake-news-detection-qlora/actions/workflows/drift.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue.svg)
 
-## Overview
+A Qwen2.5 model fine-tuned with QLoRA on a laptop GPU to classify news headlines, served by
+FastAPI on CPU, deployed to AWS with Terraform, and monitored for drift. The project started from
+a notebook whose BERT model **lost to a regular expression**; rebuilding the evaluation to remove
+that shortcut is what the rest of the work is built on.
 
-This project builds a BERT-based fake news classification model to classify news headlines as true or fake. The goal is to apply transformer-based NLP to misinformation detection and evaluate how well a BERT encoder with a trained classification head performs on a labeled news dataset.
+![Demo: the web UI classifies headlines, then Grafana shows live traffic](docs/images/demo.gif)
 
-This project is a supervised text classification workflow. It is not a production misinformation-detection system.
-
-## Business Problem
-
-Fake news and misleading online content can distort public understanding, influence decision-making, and reduce trust in digital information. Automated text classification can help support content review workflows by flagging potentially unreliable news items for further investigation.
-
-This project demonstrates how transformer-based NLP can be applied to classify news content using labeled examples of true and fake articles.
-
-## Dataset
-
-* **Source:** Kaggle Fake and Real News Dataset
-* **Total Records:** 44,898 news articles
-* **Files Used:** `True.csv` and `Fake.csv`
-* **Target Label:** `label`
-* **Label Mapping:** True = 0, Fake = 1
-* **Input Used for Modeling:** News headline/title
-
-The original dataset includes article title, text, subject, and publication date. In this notebook, the model is trained on article titles rather than full article body text.
-
-## Methodology
-
-* Loaded true and fake news CSV files
-* Assigned text labels and numeric target labels
-* Merged true and fake articles into one shuffled dataset
-* Checked label balance across true and fake classes
-* Split the dataset into train, validation, and test sets using a 70/15/15 split
-* Loaded `bert-base-uncased` tokenizer and BERT base model from Hugging Face
-* Tokenized news titles with a maximum sequence length of 15 tokens
-* Converted tokenized inputs into PyTorch tensors
-* Created PyTorch `DataLoader` objects for training and validation
-* Froze the pretrained BERT encoder layers
-* Trained a custom neural classification head on top of BERT embeddings
-* Evaluated model performance using precision, recall, F1-score, and accuracy
-* Tested the model on unseen example headlines
-
-## Model Architecture
-
-The model uses a frozen BERT encoder with a custom classifier head:
-
-* `bert-base-uncased` pretrained BERT encoder
-* Dropout layer
-* Fully connected layer: 768 → 512
-* ReLU activation
-* Fully connected output layer: 512 → 2
-* LogSoftmax output for binary classification
-
-Because the BERT encoder is frozen, the project trains the classification head rather than fully fine-tuning all BERT layers.
-
-## Training Setup
-
-* **Framework:** PyTorch
-* **Transformer Library:** Hugging Face Transformers
-* **Optimizer:** AdamW
-* **Loss Function:** Negative Log-Likelihood Loss
-* **Epochs:** 3
-* **Batch Size:** 32
-* **Train / Validation / Test Split:** 70% / 15% / 15%
-* **Device:** GPU when available
-
-## Model Evaluation
-
-| Class            | Precision |   Recall | F1-score |   Support |
-| ---------------- | --------: | -------: | -------: | --------: |
-| True News        |      0.83 |     0.89 |     0.86 |     3,212 |
-| Fake News        |      0.90 |     0.83 |     0.86 |     3,523 |
-| **Accuracy**     |           |          | **0.86** | **6,735** |
-| **Macro Avg**    |  **0.86** | **0.86** | **0.86** | **6,735** |
-| **Weighted Avg** |  **0.86** | **0.86** | **0.86** | **6,735** |
-
-The model achieved **86% test accuracy** and **86% macro F1-score**, with balanced performance across true and fake news classes.
-
-## Unseen Headline Test
-
-The trained model was tested on four unseen news headlines:
-
-```text
-Predictions: [1, 1, 0, 0]
-```
-
-Using the project label mapping:
-
-```text
-0 = True
-1 = Fake
-```
-
-The sample predictions correctly identified the first two examples as fake and the last two examples as true.
-
-## Web Application
-
-The original Flask demo is kept in `legacy/flask_app/` for reference. It has been replaced by a FastAPI service (see [Serving API](#serving-api)).
-![Flask web app](docs/images/web_app.png)
-
-## Business Impact
-
-This project shows how transformer-based NLP can support misinformation review workflows by classifying news headlines into true or fake categories. The model can help prioritize content for human review, reduce manual screening effort, and demonstrate how pretrained language models can be adapted to text classification tasks.
-
-## Tech Stack
-
-Python, Pandas, NumPy, PyTorch, Hugging Face Transformers, BERT, Scikit-learn, Matplotlib, Flask, Jupyter Notebook
-
-## Repository Structure
-
-> The project is being rebuilt from a notebook into a production-style package. Folders under `src/fakenews/` fill in phase by phase.
-
-```text
-Fake_news_Detection_Bert/
-├── .github/workflows/
-│   ├── ci.yml                 # lint, type-check, test, and build the serving image's dependencies
-│   └── drift.yml              # weekly drift report on committed samples; opens a `drift` issue
-├── deploy/                    # local monitoring stack: docker compose, Prometheus rules, Grafana dashboard
-├── Dockerfile                 # CPU serving image (merged v4 + FastAPI)
-├── infra/                     # Terraform: bootstrap (ECR, state, budget) + on-demand demo (ECS Fargate, ALB)
-├── configs/base.yaml          # project config, validated by src/fakenews/config.py
-├── data/                      # not in git: raw/ (True.csv, Fake.csv), processed/
-├── docs/
-│   ├── images/                # README images
-│   ├── decisions/             # design decision records
-│   └── runbook.md             # alerts, rollback, retraining
-├── legacy/                    # original Flask app, requirements.txt, myvenv.yml
-├── notebooks/
-│   ├── 01_eda_and_baselines.ipynb   # Phase 0: leak-free split, shortcut probes, baselines
-│   └── archive/               # 00_original_frozen_bert.ipynb
-├── reports/                   # results tables and figures
-├── scripts/gpu_smoke_test.py  # checks QLoRA training works on the local GPU
-├── src/fakenews/              # package: config, utils, data, baselines, evaluation, training, ...
-├── tests/
-├── .pre-commit-config.yaml
-├── pyproject.toml             # dependencies, tool settings and tasks
-└── uv.lock
-```
-
-## How to Run
-
-Requires [uv](https://docs.astral.sh/uv/). Training needs an NVIDIA GPU with CUDA 12.8+ drivers.
+**Run it yourself.** The fine-tuned weights are not published yet, so the model is trained first
+(about 25 minutes on an 8 GB laptop GPU; see [Development](#development)). With the merged model
+in `outputs/merged/v3`, one command builds the image and starts the API, Prometheus and Grafana:
 
 ```bash
-git clone https://github.com/amit4009/Fake_news_Detection_Bert.git
-cd Fake_news_Detection_Bert
-uv sync                      # installs everything, including the GPU training stack
-uv run pre-commit install    # run lint and format checks before every commit
+docker compose -f deploy/docker-compose.yml up --build
 ```
 
-Download `True.csv` and `Fake.csv` from the Kaggle "Fake and Real News" dataset into `data/raw/`. The FakeNewsNet out-of-domain test files are downloaded automatically by `uv run poe data`. See [`reports/data_card.md`](reports/data_card.md) for what the build produces.
+Then open http://127.0.0.1:8000 for the web UI, http://127.0.0.1:8000/docs for the API and
+http://127.0.0.1:3000 for the Grafana dashboard. A public AWS deployment exists but runs only on demand (about $0.17/hour), so there is
+no permanent URL; see [AWS deployment](#aws-deployment-on-demand).
 
-Common tasks (defined in `pyproject.toml`, run with [poethepoet](https://poethepoet.natn.io/)):
+## The finding
 
-| Command | What it does |
-| --- | --- |
-| `uv run poe data` | Build, validate and log all datasets; writes `reports/data_card.md` |
-| `uv run poe baselines` | Train and evaluate all baselines; regenerates [`reports/leaderboard.md`](reports/leaderboard.md) |
-| `uv run poe mlflow` | MLflow UI at http://127.0.0.1:5000 (runs, metrics, data versions) |
-| `uv run poe check` | Everything CI runs: lint, format check, type-check, tests |
-| `uv run poe test` | Tests with coverage |
-| `uv run poe format` | Auto-format the code |
-| `uv run poe smoke` | QLoRA GPU smoke test |
-| `uv run poe notebook` | Open the Phase 0 notebook |
-| `uv run poe serve` | FastAPI service at http://127.0.0.1:8000/docs |
-| `uv run poe docker-build` / `docker-run` | Build and run the CPU serving image |
-| `uv run poe smoke-api` | End-to-end checks against a running API |
-| `uv run poe monitoring-up` / `monitoring-down` | Local API + Prometheus + Grafana stack |
-| `uv run poe replay` | Replay held-out or out-of-domain headlines through a running API |
-| `uv run poe drift run` | Drift report: reference vs current window, logged to MLflow |
+The original notebook reported 86% accuracy for a frozen BERT model. Re-run on a deduplicated
+split, it scored **87.3%**; a regular expression that only checks for an ALL-CAPS word scored
+**88.3%** ([Phase 0 notebook](notebooks/01_eda_and_baselines.ipynb),
+[results](reports/phase0_results.csv)). The dataset's fake headlines come from a few websites that
+write in capitals, add "[Video]" tags and use curly quotes; the true ones are all Reuters. A model
+can score well by recognizing the style and never reading the content.
 
-### Serving API
+So every model here is also scored on a **style-neutralized** copy of the test set (lowercased,
+plain punctuation, tags removed), on a **temporal** split (train on older days, test on the
+newest), and on two **out-of-domain** datasets from other sources.
 
-The service loads the model once at startup and exposes:
+## Results
 
-| Endpoint | Purpose |
-| --- | --- |
-| `POST /predict` | `{"text": "..."}` returns `prediction_id`, `label`, calibrated `p_fake`, `truncated`, `model_version`, `latency_ms` |
-| `POST /predict/batch` | `{"texts": [...]}`, up to 16 titles, results in input order |
-| `POST /feedback` | `{"prediction_id": "...", "label": "fake" or "true"}`: the correct label for a served prediction |
-| `GET /health` | Liveness, and whether the model is loaded |
-| `GET /metadata` | Model version, calibration, data version, evaluation metrics and intended use |
-| `GET /metrics` | Prometheus metrics: HTTP traffic and latency, predictions by label, P(fake) histogram, model latency, errors, feedback |
+Macro F1 with 95% bootstrap confidence intervals, random split. Source:
+[`reports/leaderboard.md`](reports/leaderboard.md), generated from MLflow runs.
 
-Settings come from environment variables (`src/fakenews/api/settings.py`). To serve the merged model on CPU, as in [decision 003](docs/decisions/003-serve-0.5b-on-fargate.md):
+| Model | Test | Style-neutral test | PolitiFact (out-of-domain) | GossipCop (out-of-domain) |
+|---|---:|---:|---:|---:|
+| Majority class | 0.350 | 0.350 | 0.361 | 0.435 |
+| Regex: any ALL-CAPS word | 0.872 | 0.350 | 0.616 | 0.476 |
+| TF-IDF + logistic regression, cased | 0.991 | 0.357 | 0.639 | 0.452 |
+| TF-IDF + logistic regression, uncased | 0.953 | 0.938 | 0.635 | 0.379 |
+| Qwen2.5-1.5B QLoRA, no augmentation, selected on raw validation | 0.999 | 0.358 | 0.579 | 0.369 |
+| **Qwen2.5-0.5B QLoRA (served, v3)** | 0.998 | **0.975** [0.970, 0.979] | 0.611 | 0.299 |
+| Qwen2.5-1.5B QLoRA (v4) | 0.999 | **0.981** | 0.588 | 0.298 |
+
+- **Style shortcuts are the main risk.** The cased TF-IDF model and the LLM trained without the
+  fixes below both score 0.99+ on the raw test set and collapse to ~0.36 when the style is removed.
+  Training on style-neutralized titles half the time, and choosing checkpoints on style-neutral
+  validation data, fixes it: 0.981 vs 0.938 for the best baseline. (The two fixes were applied
+  together, so their separate effects are not measured.)
+- **It holds over time.** On the temporal split the 1.5B model scores 0.944 style-neutral, against
+  0.898 for TF-IDF ([leaderboard](reports/leaderboard.md#temporal-split)).
+- **It does not transfer to other sources.** On PolitiFact and GossipCop the fine-tuned models are
+  below the TF-IDF baselines, and on GossipCop below a majority-class guess. In replayed traffic the
+  served model labels 86% of GossipCop titles fake when 25% are
+  ([decision 004](docs/decisions/004-monitoring.md)). This is reported, not tuned away: tuning on
+  these sets would make them stop being test sets. The service monitors for it instead.
+- **Calibrated.** Temperature scaling (T = 1.92) brings style-neutral expected calibration error
+  to 0.013 ([model card](MODEL_CARD.md)).
+
+The served model is the 0.5B one: the 1.5B model took about 1.3 s per headline on the 2-vCPU
+Fargate host against a 500 ms budget; the 0.5B takes p50 370 / p95 471 ms there, 0.6 points of
+macro F1 less ([decision 003](docs/decisions/003-serve-0.5b-on-fargate.md),
+[benchmark](reports/benchmark.md)).
+
+## How it works
+
+```mermaid
+flowchart LR
+    data["Data build<br/>dedupe, splits, OOD sets"] --> train["QLoRA training<br/>RTX 5070 Laptop, 8 GB"]
+    data --> eval["Evaluation harness<br/>4 test sets, CIs, calibration"]
+    train --> eval
+    eval --> mlflow[("MLflow<br/>runs + registry")]
+    mlflow -->|"@champion"| release["Calibrate + merge<br/>16-bit weights"]
+    release --> image["Docker image<br/>CPU torch + FastAPI"]
+    image --> aws["AWS Fargate + ALB<br/>(Terraform, on demand)"]
+    image --> local["docker compose<br/>+ Prometheus + Grafana"]
+    local --> drift["Drift report<br/>+ weekly GitHub Action"]
+```
+
+| Stage | What it does | Where |
+|---|---|---|
+| Data | Deduplicates titles on a normalized key before splitting (6,178 of 44,898 removed); random and temporal splits; style-neutral and out-of-domain test sets; hashes every file into a data version and writes a [data card](reports/data_card.md) | `src/fakenews/data/` |
+| Evaluation | One `Classifier` protocol for every model; macro F1, PR-AUC, bootstrap CIs, calibration, error analysis; one MLflow run per model and split | `src/fakenews/evaluation/` |
+| Training | Qwen2.5 in 4-bit NF4 + LoRA (r=16) on all projections; style augmentation; early stopping on style-neutral validation; 21 min for the 0.5B model, 1.1 GB GPU memory | `src/fakenews/training/` |
+| Release | Temperature scaling; a parity check that re-scores every test set as served; LoRA merged into the dequantized weights (100% label agreement on 2,000 titles) | `src/fakenews/inference/` |
+| Serving | FastAPI; model loaded once at startup; input validation; `prediction_id`, `/feedback`, `/metrics`; a dependency-free web UI at `/` | `src/fakenews/api/` |
+| Deployment | Multi-stage CPU image (no CUDA, MLflow or training packages); ECR + ECS Fargate + ALB in Terraform with a $5 budget and a 3-hour self-destruct | `Dockerfile`, `infra/` |
+| Monitoring | Prometheus metrics and 5 alert rules, Grafana dashboard, SQLite prediction log, drift report, weekly drift Action, runbook | `src/fakenews/monitoring/`, `deploy/` |
+
+More detail: [architecture](docs/architecture.md), [model card](MODEL_CARD.md),
+[runbook](docs/runbook.md) and the [decision records](docs/decisions/).
+
+## API
 
 ```bash
-FAKENEWS_MODEL_SOURCE=outputs/merged/v3 FAKENEWS_DEVICE=cpu FAKENEWS_TORCH_THREADS=2 uv run poe serve
 curl -X POST http://127.0.0.1:8000/predict -H "Content-Type: application/json" \
      -d '{"text": "Senate passes bipartisan infrastructure bill after weeks of talks"}'
 ```
 
-The default source is `models:/fakenews-classifier@champion` (the 4-bit adapter, which needs a GPU). On 2 laptop CPU threads a single headline takes about 280 ms end to end with v4 and about 100 ms with v3. Invalid input (empty after cleaning, over 1,000 characters, too many titles) returns 422 with a readable `detail`. The score measures resemblance to ISOT-style fake headlines; it is not a fact check.
-
-### Docker
-
-The `Dockerfile` builds a CPU serving image with the merged v3 model (Qwen2.5-0.5B) baked in (`outputs/merged/v3`, produced by `uv run poe merge`; pass `--build-arg MODEL_DIR=outputs/merged/v4` for the 1.5B model). It installs only the locked `serve` dependency group (CPU torch 2.11, transformers, FastAPI), not CUDA, peft, bitsandbytes, MLflow or scikit-learn. It runs as a non-root user and has a health check on `/health`.
-
-```bash
-uv run poe docker-build        # docker build -t fakenews-api:dev .
-uv run poe docker-run          # serves on http://127.0.0.1:8000
-uv run poe smoke-api           # end-to-end checks + latency against a running server
+```json
+{"prediction_id": "20b7b225201e44cc87035ab1f5566f38", "label": "true", "p_fake": 0.0041,
+ "truncated": false, "model_version": "3", "latency_ms": 84.4}
 ```
 
-On Fargate (2 vCPU), the served v3 model takes p50 370 / p95 471 ms per headline; v4 took ~1.3 s there, which is why v3 is served ([decision 003](docs/decisions/003-serve-0.5b-on-fargate.md)). Measured locally for the v4 image with the limits of the target host (`--cpus 2 --memory 16g`): model load 6.1 s, `/predict` p50 278 ms / p95 389 ms over 20 calls, 7.3 GB RAM, clean shutdown on SIGTERM in about 1 s. The image holds 2.9 GB of weights and a 1.2 GB Python environment. CI builds the dependency stage on every push and checks that it contains CPU torch and no training packages.
+| Endpoint | Purpose |
+|---|---|
+| `GET /` | Web UI: classify a headline, see the calibrated score, send feedback |
+| `POST /predict` | One headline: `prediction_id`, `label`, calibrated `p_fake`, `truncated`, `model_version`, `latency_ms` |
+| `POST /predict/batch` | Up to 16 headlines, results in input order |
+| `POST /feedback` | The correct label for a served `prediction_id` |
+| `GET /health` | Liveness, and whether the model is loaded |
+| `GET /metadata` | Model version, calibration, data version, evaluation metrics, intended use |
+| `GET /metrics` | Prometheus metrics |
 
-### AWS demo (on demand)
+Invalid input (empty after cleaning, over 1,000 characters, too many titles) returns 422 with a
+readable `detail`. Settings come from `FAKENEWS_*` environment variables
+([`settings.py`](src/fakenews/api/settings.py)). The score means "resembles the fake headlines in
+ISOT"; it is not a fact check ([model card](MODEL_CARD.md#out-of-scope-uses)).
 
-The image runs on ECS Fargate behind an Application Load Balancer, defined in Terraform under [`infra/`](infra/README.md). The stack is created only for demos: about $0.17/hour while it is up, about $0.40/month otherwise. A $5/month budget alarm and a 3-hour self-destruct timer cap the cost. Rationale and numbers: [decision 002](docs/decisions/002-aws-on-demand-deployment.md).
-
-```bash
-uv run poe aws-demo push    # build, tag v3-<git sha>, push to ECR
-uv run poe aws-demo up      # terraform apply, wait for healthy, smoke test
-uv run poe aws-demo down    # terraform destroy
-```
-
-### Monitoring
-
-The API exposes Prometheus metrics and, when `FAKENEWS_PREDICTION_DB` is set, logs every prediction to SQLite: id, model version, P(fake), label, title length and style features, and a SHA-256 of the title (raw text only with `FAKENEWS_LOG_RAW_TEXT=1`). The demo has no real users, so traffic is replayed from held-out and out-of-domain data ([decision 004](docs/decisions/004-monitoring.md)).
-
-```bash
-uv run poe docker-build && uv run poe monitoring-up      # API, Prometheus :9090, Grafana :3000
-uv run poe replay --source val --n 1000                  # reference window
-uv run poe replay --source politifact --n 900            # out-of-domain: simulated drift
-uv run poe monitoring-snapshot                           # copy the prediction log out
-uv run poe drift run --db outputs/monitoring/predictions.db \
-    --reference-tag replay:val --current-tag replay:politifact --name politifact
-```
-
-The drift report compares a window with the reference on length, word count, uppercase share and P(fake) (PSI), the predicted fake share, the out-of-vocabulary rate and a domain classifier, and adds an [Evidently](https://www.evidentlyai.com/) HTML report. Results on replayed traffic:
-
-| Current window vs. 1,000 validation titles | Verdict | Domain AUC | Predicted fake share | Accuracy (feedback) |
-| --- | --- | ---: | ---: | ---: |
-| Test (in-domain) | no drift | 0.51 | 45% → 47% | 1.00 |
-| PolitiFact | drift, 6 of 7 checks | 0.87 | 45% → 69% | 0.64 |
-| GossipCop | drift, 5 of 7 checks | 0.98 | 45% → 86% | 0.29 |
+## Monitoring
 
 ![Grafana dashboard during a load test](docs/images/grafana_dashboard.png)
 
-*Local Grafana during a 6-minute load test at 3 requests/s: in-domain test titles, then PolitiFact titles from about 05:55. The confidence heatmap shows the switch: scores spread from 0 and 1 into the middle, and live accuracy from feedback drops. The request-latency lines before 05:55 still include requests from before a histogram-bucket fix (5-minute window); afterwards p95 is about 0.19 s, and client-measured p95 is 0.13 s.*
+*Grafana during a load test at 3 requests/s: in-domain test titles, then PolitiFact titles from
+about 05:55. The confidence heatmap shows the switch as scores spread from 0 and 1 into the middle.
+Latency before 05:55 includes requests from before a histogram-bucket fix; afterwards p95 is
+about 0.19 s.*
 
-Alert rules (p95 latency, 5xx rate, fake-share shift, API down, logging failures) are in [`deploy/prometheus/alerts.yml`](deploy/prometheus/alerts.yml), and what to do for each is in the [runbook](docs/runbook.md). A weekly GitHub Action runs the drift report on committed samples and opens a `drift` issue when it finds drift.
+The demo has no real users, so monitoring is exercised by replaying held-out and out-of-domain
+titles through the API. The drift report compares a window of predictions with a reference window
+on title length, word count, uppercase share and P(fake) (population stability index), the
+predicted fake share, the out-of-vocabulary rate and a domain classifier:
 
-The original notebook is at `notebooks/archive/00_original_frozen_bert.ipynb`.
+| Current window vs. 1,000 validation titles | Verdict | Domain classifier AUC | Predicted fake share | Accuracy on feedback |
+|---|---|---:|---:|---:|
+| [Test (in-domain)](reports/drift/test/summary.md) | no drift | 0.51 | 45% → 47% | 1.00 |
+| [PolitiFact](reports/drift/politifact/summary.md) | drift, 6 of 7 checks | 0.87 | 45% → 69% | 0.64 |
+| [GossipCop](reports/drift/gossipcop/summary.md) | drift, 5 of 7 checks | 0.98 | 45% → 86% | 0.29 |
+
+A [weekly GitHub Action](.github/workflows/drift.yml) runs the same report on committed samples
+and opens an issue labelled `drift` when it finds drift
+([example: issue #11](https://github.com/amit4009/fake-news-detection-qlora/issues/11)).
+
+## Experiment tracking
+
+![MLflow run comparison](docs/images/mlflow_runs.png)
+
+*The MLflow UI comparing the four full QLoRA runs on style-neutral macro F1, with its confidence
+bounds: purple = 1.5B, brown = 0.5B (served), red = 1.5B on the temporal split, grey = 1.5B without
+augmentation and selected on raw validation titles.*
+
+Every data build, baseline, training run and drift report is an MLflow run that logs the config,
+git commit, data version and package versions. Trained models are versions of
+`fakenews-classifier` in the registry; the API serves whichever has the `champion` alias, and a
+rollback is moving the alias (`uv run poe release promote --version <n>`).
+
+## AWS deployment (on demand)
+
+The image runs on ECS Fargate (2 vCPU) behind an Application Load Balancer, defined in Terraform
+under [`infra/`](infra/README.md). It is created for demos and destroyed afterwards: about
+$0.17/hour while up and $0.40/month otherwise, with a $5/month budget alarm and a 3-hour
+self-destruct ([decision 002](docs/decisions/002-aws-on-demand-deployment.md)).
+
+```bash
+uv run poe aws-demo push     # build, tag v3-<git sha>, push to ECR
+uv run poe aws-demo up       # terraform apply, wait for healthy, smoke test
+uv run poe aws-demo down     # terraform destroy
+```
+
+## Development
+
+Requires [uv](https://docs.astral.sh/uv/). Training needs an NVIDIA GPU with CUDA 12.8+ drivers.
+
+```bash
+uv sync                      # everything, including the GPU training stack
+uv run pre-commit install
+```
+
+Download `True.csv` and `Fake.csv` from the Kaggle
+["Fake and Real News"](https://www.kaggle.com/datasets/clmentbisaillon/fake-and-real-news-dataset)
+dataset into `data/raw/`; the FakeNewsNet files are downloaded by `uv run poe data`.
+
+| Command | What it does |
+|---|---|
+| `uv run poe data` | Build, validate and log all datasets; writes the data card |
+| `uv run poe baselines` | Train and evaluate the baselines; regenerates the leaderboard |
+| `uv run poe train --config configs/qlora_qwen_small.yaml` | QLoRA fine-tune, evaluate and register (`--pilot` for a quick check) |
+| `uv run poe release package --version 3` / `poe merge` | Calibrate a registered model; merge its adapter for CPU serving |
+| `uv run poe benchmark` | Latency, throughput and memory per format and device |
+| `uv run poe serve` | API at http://127.0.0.1:8000 (model from `FAKENEWS_MODEL_SOURCE`) |
+| `uv run poe docker-build` / `monitoring-up` / `monitoring-down` | Image from the local model; local monitoring stack |
+| `uv run poe replay` / `monitoring-snapshot` / `drift run` | Replay traffic, copy the prediction log, drift report |
+| `uv run poe mlflow` | MLflow UI at http://127.0.0.1:5000 |
+| `uv run poe check` | Everything CI runs: lint, format check, type-check, tests |
+
+CI runs ruff, mypy (strict) and 175 tests (a few that need torch are skipped), builds the serving image's
+dependency stage, and checks the Terraform.
+
+## Project structure
+
+```text
+├── src/fakenews/          # the package: config, data, baselines, evaluation, training,
+│                          #   inference, api, monitoring, tracking
+├── tests/                 # pytest; HTTP layer tested with a fake model, no torch needed
+├── configs/               # base.yaml + QLoRA configs, validated by Pydantic
+├── scripts/               # replay, drift report, benchmark, merge, AWS demo, smoke tests
+├── deploy/                # docker compose, Prometheus rules, Grafana dashboard
+├── infra/                 # Terraform: bootstrap (ECR, state, budget) and demo (Fargate, ALB)
+├── reports/               # leaderboard, data card, benchmark, drift reports
+├── docs/                  # architecture, runbook, decision records, write-up
+├── notebooks/             # Phase 0 notebook; the original one in archive/
+├── legacy/                # the original Flask app
+├── Dockerfile, MODEL_CARD.md, pyproject.toml, uv.lock
+```
 
 ## Limitations
 
-* The model is trained on news titles only, not full article text.
-* The BERT encoder is frozen, so the project does not fully fine-tune all BERT layers.
-* The maximum sequence length is 15 tokens, which may truncate longer headlines.
-* The dataset may contain publisher/source patterns that the model can learn instead of true misinformation signals.
-* The model should not be treated as a production misinformation-detection system without broader validation.
-* Real-world fake news detection requires additional context, source reliability signals, temporal validation, and human review.
+- **Not a fact checker.** The model learned what headlines from a few 2016-17 fake-news sites look
+  like, not whether claims are true. Use it only with human review.
+- **Narrow domain.** Out-of-domain macro F1 is 0.61 on PolitiFact and 0.30 on GossipCop. New
+  sources need new labelled data, not a threshold change ([runbook](docs/runbook.md#when-to-retrain)).
+- **Titles only**, English only, 64 tokens.
+- **The demo's traffic is replayed**, not real; the drift thresholds have not met real users.
+- **CPU latency** leaves little headroom on 2 vCPU (p95 471 ms against a 500 ms budget).
 
-## Future Improvements
+## Write-up
 
-* Train on full article text in addition to titles
-* Increase maximum sequence length for richer context
-* Fine-tune all or selected BERT layers instead of freezing the encoder
-* Add confusion matrix visualization
-* Compare BERT with DistilBERT and RoBERTa
-* Add SHAP or attention-based interpretability analysis
-* Improve the Flask app with cleaner UI and API endpoint examples
+[A regex beat my BERT model: what I learned about shortcut learning](docs/writeup.md).
+
+## License
+
+Code: [MIT](LICENSE). Model weights: Apache-2.0, following the
+[Qwen2.5](https://huggingface.co/Qwen/Qwen2.5-0.5B) base model. ISOT and FakeNewsNet are research
+datasets; check their terms before commercial use.

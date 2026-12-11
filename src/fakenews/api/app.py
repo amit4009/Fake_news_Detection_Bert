@@ -16,6 +16,8 @@ Design notes:
 * Monitoring (Phase 8): Prometheus metrics at ``/metrics``, and, when ``FAKENEWS_PREDICTION_DB``
   is set, every prediction is logged to SQLite with an id that ``POST /feedback`` can label.
   A failed log write never fails the prediction; it is counted and logged instead.
+* A small single-page UI (``static/``) is served at ``/``. It only calls the public endpoints,
+  so it adds no server logic; the page is served with a strict Content-Security-Policy.
 """
 
 from __future__ import annotations
@@ -27,10 +29,12 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException, Request, Response
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from prometheus_fastapi_instrumentator import Instrumentator
 
 from fakenews.api.schemas import (
@@ -54,6 +58,17 @@ from fakenews.monitoring.store import LoggedPrediction, PredictionStore, Unknown
 logger = logging.getLogger("fakenews.api")
 
 TAG_HEADER = "x-traffic-tag"  # optional label for logged traffic, e.g. "replay:val"
+
+STATIC_DIR = Path(__file__).parent / "static"
+# The UI uses only its own files and its own API: no inline code, no third-party origins.
+UI_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
+        "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
 
 Loader = Callable[[ServingSettings], Predictor]
 
@@ -254,6 +269,13 @@ def create_app(settings: ServingSettings | None = None, loader: Loader | None = 
         response.headers["X-Process-Time-Ms"] = f"{elapsed_ms:.1f}"
         return response
 
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
+    @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+    def ui() -> FileResponse:
+        """The single-page UI (see ``static/``)."""
+        return FileResponse(STATIC_DIR / "index.html", headers=UI_HEADERS)
+
     @app.exception_handler(InvalidInputError)
     async def invalid_input(request: Request, exc: InvalidInputError) -> JSONResponse:
         return JSONResponse(status_code=422, content={"detail": str(exc)})
@@ -287,6 +309,7 @@ def create_app(settings: ServingSettings | None = None, loader: Loader | None = 
             ),
             max_batch=service.settings.max_batch,
             max_chars=MAX_CHARS,
+            feedback_enabled=service.store is not None,
             intended_use=INTENDED_USE,
         )
 
